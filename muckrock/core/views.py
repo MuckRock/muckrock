@@ -433,7 +433,7 @@ def reset_homepage_cache(request):
     return redirect("index")
 
 
-def jurisdiction(request, jurisdiction=None, slug=None, idx=None, view=None):
+def jurisdiction(request, jurisdiction=None, slug=None, idx=None):
     """Redirect to the jurisdiction page"""
     # pylint: disable=redefined-outer-name
     # pylint: disable=unused-argument
@@ -445,10 +445,7 @@ def jurisdiction(request, jurisdiction=None, slug=None, idx=None, view=None):
     else:
         raise ValueError("Must provide either 'idx' or 'jurisdiction+idx'")
 
-    if not view:
-        return redirect(jmodel)
-    else:
-        return redirect(jmodel.get_url(view))
+    return redirect(jmodel)
 
 
 def handler500(request):
