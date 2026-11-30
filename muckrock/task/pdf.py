@@ -197,6 +197,9 @@ class MailPDF(PDF):
             self.page_limit = 6
         else:
             self.page_limit = 12
+        # Set by prepare(); a cut letter loses its closing footer, which holds
+        # the reply link and the attachment list.
+        self.truncated = False
         super().__init__("P", "pt", "Letter")
 
     def header(self):
@@ -332,8 +335,11 @@ class MailPDF(PDF):
                 num_msgs = 1
             else:
                 num_msgs = 0
-            return new_pdf.prepare(address_override, num_msgs=num_msgs)
+            prepared = new_pdf.prepare(address_override, num_msgs=num_msgs)
+            self.truncated = new_pdf.truncated
+            return prepared
 
+        self.truncated = self.page > self.page_limit
         letter_pages = min(self.page, self.page_limit)
         # fpdf2 fills in {nb} from len(self.pages) when it writes the file
         for page in range(letter_pages + 1, len(self.pages) + 1):
