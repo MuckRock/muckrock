@@ -13,22 +13,27 @@
    *
    * Styles live in assets/css/reviewAgency.css alongside the page's.
    */
+  import { untrack } from "svelte";
   import EmailAutocomplete from "./EmailAutocomplete.svelte";
 
   let { data = {}, csrfToken = "", action = "", emailSearchUrl = "" } = $props();
 
   // The server sends channels in impact order; the primary leads regardless,
   // since it is the address every other repair is weighed against.
-  const channels = [...(data.channels ?? [])].sort(
-    (a, b) => Number(b.is_primary) - Number(a.is_primary),
+  let channels = $derived(
+    [...(data.channels ?? [])].sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary),
+    ),
   );
-  const primary = channels.find((c) => c.is_primary);
+  let primary = $derived(channels.find((c) => c.is_primary));
   // Stale requests on a healthy primary are waiting on the agency, not on a
   // broken address, so they do not disqualify it as the replacement.
-  const primaryIsSound = !!primary && !primary.has_error && !primary.is_portal;
+  let primaryIsSound = $derived(
+    !!primary && !primary.has_error && !primary.is_portal,
+  );
   // The agency's portal, or null when a portal repair has to add one
-  const portal = data.portal ?? null;
-  const portalTypes = data.portal_types ?? [];
+  let portal = $derived(data.portal ?? null);
+  let portalTypes = $derived(data.portal_types ?? []);
 
   // Only a flagged channel with requests stuck on it needs repair.  A healthy
   // one may still have stale requests, but those are slow responses rather
@@ -43,14 +48,14 @@
   let selectedChannels = $state(new Set());
   let selectedFoias = $state(new Set());
   // A working primary is the likeliest replacement, so it starts filled in
-  let newEmail = $state(primaryIsSound ? primary.email : "");
+  let newEmail = $state(untrack(() => (primaryIsSound ? primary.email : "")));
   let updateAgencyInfo = $state(false);
   let onlyNeedingAttention = $state(true);
   let snailMail = $state(false);
   // A repair almost always finishes its task; staff opt out, not in
   let resolve = $state(true);
   // Starts from the legacy task's follow-up text; clearing it sends none
-  let reply = $state(data.default_reply ?? "");
+  let reply = $state(untrack(() => data.default_reply ?? ""));
   // "email" or "portal": where the selected requests move to
   const repairModes = [
     { value: "email", label: "Send to email" },
@@ -59,7 +64,7 @@
   let repairVia = $state("email");
   // Only used when the agency has no portal yet
   let portalUrl = $state("");
-  let portalName = $state(data.agency?.name ?? "");
+  let portalName = $state(untrack(() => data.agency?.name ?? ""));
   let portalType = $state("");
 
   // A portal channel cannot be repaired by swapping in another email address.
@@ -74,7 +79,7 @@
   // The replacement itself must not be a portal notification address either:
   // mail to one never reaches the records office.  Same domain rule as the
   // server's classify_address().
-  const portalDomains = data.portal_domains ?? [];
+  let portalDomains = $derived(data.portal_domains ?? []);
   let replacementIsPortal = $derived.by(() => {
     const domain = (newEmail ?? "").split("@")[1]?.trim().toLowerCase() ?? "";
     return portalDomains.some(
