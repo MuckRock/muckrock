@@ -282,12 +282,11 @@ class MailPDF(PDF):
         img_exts = ["jpg", "jpeg", "png"]
 
         if file_.get_extension() in img_exts:
-            mem_file = BytesIO(img2pdf.convert(file_.ffile))
             if total_pages + 1 > self.page_limit:
                 # too long, skip
                 files.append((file_, "skipped", 1))
             else:
-                merger.append(mem_file)
+                merger.append(BytesIO(img2pdf.convert(file_.ffile)))
                 files.append((file_, "attached", 1))
                 total_pages += 1
         elif file_.get_extension() == "pdf":
@@ -314,14 +313,13 @@ class MailPDF(PDF):
         # generate the pdf and merge all pdf attachments
         # keep track of any problematic attachments
         self.generate(num_msgs)
-        total_pages = self.page
-        logger.info("prepare num_msgs %s total_pages %s", num_msgs, total_pages)
+        logger.info("prepare num_msgs %s letter pages %s", num_msgs, self.page)
 
         payment = self.amount is not None and self.amount > 0
         if payment and num_msgs > 1:
             # never send more than 1 extra message with payments
             num_msgs = 1
-        if total_pages > self.page_limit and num_msgs > 0:
+        if self.page > self.page_limit and num_msgs > 0:
             # If we are over the page limit before adding any attachments,
             # try rendering with less extra messages
 
@@ -344,8 +342,9 @@ class MailPDF(PDF):
         writer = PdfWriter(strict=False)
         writer.append(BytesIO(bytes(self.output())))
         files = []
+        total_pages = letter_pages
         for file_ in self.comm.files.all():
-            total_pages = self._handle_file(file_, files, writer, letter_pages)
+            total_pages = self._handle_file(file_, files, writer, total_pages)
 
         single_pdf = BytesIO()
         try:
