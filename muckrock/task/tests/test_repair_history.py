@@ -53,7 +53,6 @@ class TestRepairRecord(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
             new_email="new@agency.gov",
             channel_pks="%d,%d" % (first.pk, second.pk),
             foia_pks=",".join(str(f.pk) for f in first_foias + second_foias),
-            update_agency_info="on",
             resolve="on",
             reply="Please confirm receipt.",
         )
@@ -62,7 +61,7 @@ class TestRepairRecord(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
         assert repair.agency == self.agency
         assert repair.user == self.user
         assert repair.new_email.email == "new@agency.gov"
-        assert repair.agency_info_updated is True
+        assert repair.agency_info_updated is False
         assert repair.snail_mail is False
         assert repair.followup_sent is True
         assert repair.reply == "Please confirm receipt."
@@ -77,7 +76,6 @@ class TestRepairRecord(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
             new_email="new@agency.gov",
             channel_pks=str(address.pk),
             foia_pks=",".join(str(f.pk) for f in foias),
-            update_agency_info="on",
             resolve="on",
         )
 
@@ -91,7 +89,6 @@ class TestRepairRecord(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
         assert channel["error_count"] == 1
         assert channel["requests_moved"] == 2
         assert channel["last_error"]
-        # Primary before the update demoted it
         assert repair.before["primary_emails"] == ["old@agency.gov"]
 
     def test_follow_up_text_is_kept_only_when_sent(self, mock_delay):
@@ -316,7 +313,6 @@ class TestRepairHistoryReadout(ChannelRepairMixin, RunCommitHooksMixin, TestCase
             "new_email": new_email,
             "channel_pks": str(address.pk),
             "foia_pks": ",".join(str(f.pk) for f in foias),
-            "update_agency_info": "on",
             "resolve": "on",
             "reply": "Please confirm receipt.",
         }
@@ -373,7 +369,6 @@ class TestRepairHistoryReadout(ChannelRepairMixin, RunCommitHooksMixin, TestCase
             first_foias + second_foias,
             "new@agency.gov",
             channel_pks="%d,%d" % (first.pk, second.pk),
-            update_agency_info="",
         )
         content = self.render(first_task)
         assert "a@agency.gov" in content

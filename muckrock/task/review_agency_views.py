@@ -22,7 +22,7 @@ from muckrock.communication.models import EmailAddress, FaxError
 from muckrock.core.views import class_view_decorator
 from muckrock.foia.models import FOIARequest
 from muckrock.task.channels import agency_channels, agency_rollup, serialize_channels
-from muckrock.task.forms import ChannelRepairForm
+from muckrock.task.forms import ChannelRepairForm, ContactChangeForm
 from muckrock.task.models import PortalTask, ReviewAgencyTask
 
 
@@ -74,6 +74,9 @@ class ReviewAgencyDetailView(DetailView):
                 channel and channel.last_error,
             )
         context["primary_emails"] = primary_emails
+        context["primary_broken"] = any(
+            link.email.status == "error" for link in primary_emails
+        )
 
         agency_phones = list(agency.agencyphone_set.select_related("phone"))
         fax_errors = _latest_fax_errors([link.phone_id for link in agency_phones])
@@ -103,21 +106,56 @@ class ReviewAgencyDetailView(DetailView):
             agency=agency, resolved=False
         ).select_related("email")
         context["repair_form"] = kwargs.get("repair_form") or ChannelRepairForm()
+        context["contact_form"] = kwargs.get("contact_form") or ContactChangeForm()
         context["channels_json"] = serialize_channels(agency, channels)
         return context
 
     def post(self, request, *args, **kwargs):
-        """Apply a repair to one or several of this agency's channels"""
-        # pylint: disable=too-many-locals
+        """Change the agency's contact info, or repair its channels"""
         self.object = self.get_object()
+        if "contact" in request.POST:
+            return self._change_contact(request)
+        return self._repair(request)
+
+    def _invalid(self, request, form, form_name):
+        """Re-render the page with the form's errors as messages"""
+        for field, errors in form.errors.items():
+            label = form.fields[field].label if field in form.fields else None
+            for error in errors:
+                messages.error(request, f"{label}: {error}" if label else error)
+        context = self.get_context_data(object=self.object, **{form_name: form})
+        return self.render_to_response(context)
+
+    def _change_contact(self, request):
+        """Replace the primary contact without touching any request"""
+        form = ContactChangeForm(request.POST)
+        if not form.is_valid():
+            return self._invalid(request, form, "contact_form")
+        old_emails = sorted(
+            link.email.email
+            for link in self.object.agencyemail_set.filter(
+                request_type="primary", email_type="to"
+            ).select_related("email")
+        )
+        repair = ReviewAgencyTask.change_contact(
+            self.object,
+            request.user,
+            new_email=form.cleaned_data["new_email"],
+            snail=form.cleaned_data["snail_mail"],
+        )
+        messages.success(
+            request,
+            _contact_message(self.object, form.cleaned_data, old_emails, repair),
+        )
+        # Back here rather than to the queue: resending the requests on the
+        # old address is usually the next step
+        return redirect(reverse("review-agency-detail", kwargs={"pk": self.object.pk}))
+
+    def _repair(self, request):
+        """Move one or several channels' requests, and send their follow-ups"""
         form = ChannelRepairForm(request.POST, agency=self.object)
         if not form.is_valid():
-            for field, errors in form.errors.items():
-                label = form.fields[field].label if field in form.fields else None
-                for error in errors:
-                    messages.error(request, f"{label}: {error}" if label else error)
-            context = self.get_context_data(object=self.object, repair_form=form)
-            return self.render_to_response(context)
+            return self._invalid(request, form, "repair_form")
 
         channels = list(
             EmailAddress.objects.filter(pk__in=form.cleaned_data["channel_pks"])
@@ -156,7 +194,6 @@ class ReviewAgencyDetailView(DetailView):
             new_email=form.cleaned_data["new_email"],
             channels=channels,
             foias=foias,
-            update_info=form.cleaned_data["update_agency_info"],
             snail=form.cleaned_data["snail_mail"],
             resolve=form.cleaned_data["resolve"],
             reply=form.cleaned_data["reply"],
@@ -242,8 +279,6 @@ def _repair_message(
             if reused_portal_users is not None:
                 parts.append(_reused_portal_note(portal, reused_portal_users))
             parts.append(_portal_summary(foias, existing_portal_tasks))
-        elif data["update_agency_info"]:
-            parts.append("Agency contact updated.")
     else:
         parts.append("No contact change.")
 
@@ -269,6 +304,20 @@ def _repair_message(
     if skipped:
         parts.append(_skipped_note(skipped))
     return "%s: %s" % (agency.name, " ".join(parts))
+
+
+def _contact_message(agency, data, old_emails, repair):
+    """What a contact change did, and that it left the requests alone"""
+    if repair is None:
+        return "%s: Nothing changed. That is already the agency's contact." % (
+            agency.name
+        )
+    new = data["new_email"].email if data["new_email"] else "snail mail"
+    was = ", ".join(old_emails) if old_emails else "no primary email"
+    return (
+        "%s: Primary contact is now %s (was %s). No requests were moved or "
+        "resent; resend them below." % (agency.name, new, was)
+    )
 
 
 def _skipped_note(skipped):
