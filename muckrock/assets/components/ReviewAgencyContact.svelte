@@ -9,10 +9,12 @@
 
   let { data = {}, csrfToken = "", action = "", emailSearchUrl = "" } = $props();
 
-  const primaries = (data.channels ?? [])
-    .filter((c) => c.is_primary)
-    .map((c) => c.email.toLowerCase());
-  const portalDomains = data.portal_domains ?? [];
+  let primaries = $derived(
+    (data.channels ?? [])
+      .filter((c) => c.is_primary)
+      .map((c) => c.email.toLowerCase()),
+  );
+  let portalDomains = $derived(data.portal_domains ?? []);
 
   let newEmail = $state("");
   let snailMail = $state(false);
