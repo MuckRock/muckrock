@@ -109,9 +109,6 @@ class ChannelRepairForm(forms.Form):
     )
     channel_pks = forms.CharField(required=False, widget=forms.HiddenInput)
     foia_pks = forms.CharField(required=False, widget=forms.HiddenInput)
-    update_agency_info = forms.BooleanField(
-        label="Update agency's main contact info?", required=False
-    )
     snail_mail = forms.BooleanField(
         label="Make snail mail the preferred communication method", required=False
     )
@@ -146,18 +143,8 @@ class ChannelRepairForm(forms.Form):
         return self.cleaned_data.get("repair_via") or "email"
 
     def clean_new_email(self):
-        """Resolve the address through fetch() so no case variant is created
-
-        A staffer typing FOIA@Agency.gov must land on the same row as
-        foia@agency.gov rather than minting a fresh variant of one mailbox.
-        """
-        value = self.cleaned_data["new_email"]
-        if not value:
-            return None
-        address = EmailAddress.objects.fetch(value)
-        if address is None:
-            raise forms.ValidationError("Enter a valid email address")
-        return address
+        """The replacement address as an EmailAddress row"""
+        return _fetch_email(self.cleaned_data["new_email"])
 
     def clean_channel_pks(self):
         """The channels being repaired, as EmailAddress rows"""
@@ -217,13 +204,7 @@ class ChannelRepairForm(forms.Form):
         # The other direction is as wrong: mail to a portal notification
         # address never reaches the records office, so moving requests onto
         # one strands them
-        if new_email and classify_address(new_email) == "portal":
-            self.add_error(
-                "new_email",
-                "%s is a portal notification address. Mail sent to it does not "
-                "reach the agency -- choose the agency's own mailbox."
-                % new_email.email,
-            )
+        _reject_portal_address(self, new_email)
         return cleaned_data
 
     def _clean_portal(self, cleaned_data):
@@ -266,6 +247,64 @@ class ChannelRepairForm(forms.Form):
             )
         cleaned_data["portal"] = portal
         return cleaned_data
+
+
+class ContactChangeForm(forms.Form):
+    """Replace an agency's primary email, or switch it to snail mail"""
+
+    new_email = forms.CharField(
+        label="New primary email",
+        required=False,
+        widget=ListSelect2(
+            url="email-autocomplete",
+            attrs={"data-placeholder": "Search for an email address"},
+        ),
+    )
+    snail_mail = forms.BooleanField(
+        label="No email: send requests by snail mail", required=False
+    )
+
+    def clean_new_email(self):
+        """The new primary as an EmailAddress row"""
+        return _fetch_email(self.cleaned_data["new_email"])
+
+    def clean(self):
+        """Exactly one of an address or snail mail"""
+        cleaned_data = super().clean()
+        new_email = cleaned_data.get("new_email")
+        snail_mail = cleaned_data.get("snail_mail")
+        if snail_mail and new_email:
+            self.add_error(
+                "new_email", "Leave this blank to switch the agency to snail mail"
+            )
+        elif not snail_mail and not new_email and "new_email" not in self.errors:
+            self.add_error("new_email", "Required unless snail mail is checked")
+        _reject_portal_address(self, new_email)
+        return cleaned_data
+
+
+def _fetch_email(value):
+    """Resolve an address through fetch() so no case variant is created
+
+    A staffer typing FOIA@Agency.gov must land on the same row as
+    foia@agency.gov rather than minting a fresh variant of one mailbox.
+    """
+    if not value:
+        return None
+    address = EmailAddress.objects.fetch(value)
+    if address is None:
+        raise forms.ValidationError("Enter a valid email address")
+    return address
+
+
+def _reject_portal_address(form, address):
+    """Mail to a portal notification address never reaches the records office"""
+    if address and classify_address(address) == "portal":
+        form.add_error(
+            "new_email",
+            "%s is a portal notification address. Mail sent to it does not "
+            "reach the agency -- choose the agency's own mailbox." % address.email,
+        )
 
 
 class ResponseTaskForm(forms.Form):

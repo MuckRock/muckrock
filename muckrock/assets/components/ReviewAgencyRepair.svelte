@@ -44,7 +44,6 @@
   let selectedFoias = $state(new Set());
   // A working primary is the likeliest replacement, so it starts filled in
   let newEmail = $state(primaryIsSound ? primary.email : "");
-  let updateAgencyInfo = $state(false);
   let onlyNeedingAttention = $state(true);
   let snailMail = $state(false);
   // A repair almost always finishes its task; staff opt out, not in
@@ -116,10 +115,12 @@
       ),
   );
 
-  // Repairing the primary means replacing it, so selecting it sets the new
-  // address as primary; deselecting it undoes that.  Only a change in the
-  // primary's selection touches the checkbox, so a manual choice otherwise
-  // stands.
+  // Moving requests never changes the agency's primary; that is the contact
+  // form's job, so selecting a broken primary points there
+  let primarySelected = $derived(
+    !!primary && primary.has_error && selectedChannels.has(primary.id),
+  );
+
   function setSelection(channelIds, foiaIds) {
     // A portal notification address is repaired by moving to the portal, so
     // selecting the first one switches modes; after that the choice stands
@@ -134,7 +135,6 @@
       const wasSelected = selectedChannels.has(primary.id);
       const isSelected = channelIds.has(primary.id);
       if (wasSelected !== isSelected) {
-        updateAgencyInfo = isSelected;
         // The primary cannot be its own replacement, so its prefill clears;
         // an address the staffer typed is left alone
         if (isSelected && newEmail === primary.email) {
@@ -540,14 +540,13 @@
           </p>
         {/if}
 
-        <label>
-          <input
-            type="checkbox"
-            name="update_agency_info"
-            bind:checked={updateAgencyInfo}
-          />
-          Make this the agency's primary contact
-        </label>
+        {#if primarySelected}
+          <p class="repair-channel__warning">
+            This moves requests only. New requests still go to
+            {primary.email} until you
+            <a href="#change-contact">change the primary contact</a>.
+          </p>
+        {/if}
 
         <label>
           <input type="checkbox" name="snail_mail" bind:checked={snailMail} />

@@ -179,6 +179,67 @@
   font-weight: 500;
 }
 
+/* Primary contact: its own card so it is not lost among the repairs */
+.review-agency-primary {
+  padding: var(--ra-vr);
+  border: 1px solid var(--ra-grey-7);
+  border-radius: 4px;
+  background: var(--ra-white);
+
+  & h2 {
+    margin-top: 0;
+  }
+
+  & p {
+    margin: 0 0 calc(var(--ra-vr) / 2);
+  }
+}
+
+.review-agency-primary--broken {
+  border-left: 4px solid var(--ra-yellow-dark);
+}
+
+.review-agency-primary__warning {
+  color: var(--ra-yellow-dark);
+}
+
+.review-agency-primary__hint {
+  color: var(--ra-grey-3);
+}
+
+/* The address, its submit button, and the snail mail fallback on one line */
+.review-agency-contact-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: calc(var(--ra-vr) / 2) var(--ra-vr);
+
+  & .email-autocomplete {
+    flex: 1 1 18em;
+    margin-bottom: 0;
+  }
+
+  & input[type="email"] {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0;
+  }
+
+  & label {
+    margin: 0;
+  }
+
+  & .button {
+    margin: 0;
+  }
+
+  & .repair-form__error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
 /* Channels (repair component) */
 
 /* One card holds the roster and, below it, the repair subsection */

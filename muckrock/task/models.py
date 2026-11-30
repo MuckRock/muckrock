@@ -726,7 +726,6 @@ class ReviewAgencyTask(Task):
         new_email=None,
         channels=(),
         foias=(),
-        update_info=False,
         snail=False,
         resolve=False,
         reply="",
@@ -746,7 +745,8 @@ class ReviewAgencyTask(Task):
 
         With a portal, the requests move to it instead of to an address, and
         no follow-up is sent: it would go through the portal too, doubling
-        every request's portal work.
+        every request's portal work.  An email or snail mail repair leaves the
+        agency's contact info alone; that is change_contact().
         """
         # pylint: disable=too-many-arguments,too-many-locals,too-many-branches
         # pylint: disable=too-many-statements,import-outside-toplevel
@@ -804,11 +804,7 @@ class ReviewAgencyTask(Task):
             if portal is not None:
                 cls._move_to_portal(agency, portal, resends)
             elif changed:
-                # One agency level contact update for the whole submission,
-                # however many channels it covers.
-                representative = tasks[0] if tasks else cls(agency=agency)
-                representative.agency = agency
-                representative.update_contact(new_email, foias, update_info, snail)
+                cls(agency=agency).update_contact(new_email, foias, False, snail)
             moved_uncovered = sum(
                 count
                 for email_id, count in moved_by_channel.items()
@@ -820,7 +816,6 @@ class ReviewAgencyTask(Task):
                 "snail_mail": bool(snail),
                 "portal": portal.name if portal is not None else None,
                 "followup_sent": send_reply,
-                "agency_info_updated": bool(update_info),
                 "by": user.username if user is not None else None,
                 "at": timezone.now().isoformat(),
             }
@@ -841,10 +836,7 @@ class ReviewAgencyTask(Task):
             # A submission that changed nothing would read on the task as a
             # repair, hiding what still needs one
             if not (
-                requests_updated
-                or portal_changed
-                or (update_info and changed and portal is None)
-                or (resolve and any(done.values()))
+                requests_updated or portal_changed or (resolve and any(done.values()))
             ):
                 return tasks, skipped, None
 
@@ -854,7 +846,6 @@ class ReviewAgencyTask(Task):
                 new_email=new_email,
                 portal=portal,
                 snail_mail=bool(snail),
-                agency_info_updated=bool(update_info),
                 requests_updated=requests_updated,
                 followup_sent=send_reply,
                 reply=reply if send_reply else "",
@@ -891,6 +882,45 @@ class ReviewAgencyTask(Task):
                 )
 
         return tasks, skipped, repair
+
+    @classmethod
+    def change_contact(cls, agency, user, *, new_email=None, snail=False):
+        """Replace the agency's primary email, or switch it to snail mail
+
+        Moves no requests, sends nothing and resolves nothing.  Recorded on the
+        tasks for the primary addresses it replaced and on the agency level
+        task.  Returns the recorded repair, or None when the agency already had
+        this contact.
+        """
+        old_primaries = list(
+            agency.agencyemail_set.filter(
+                request_type="primary", email_type="to"
+            ).values_list("email_id", flat=True)
+        )
+        with transaction.atomic():
+            before = ReviewAgencyRepair.snapshot(agency, set(old_primaries), {})
+            if snail:
+                unchanged = not before["primary_emails"] and not before["primary_faxes"]
+            else:
+                unchanged = old_primaries == [new_email.pk]
+            if unchanged:
+                return None
+
+            cls(agency=agency).update_contact(new_email, [], True, snail)
+            repair = ReviewAgencyRepair.objects.create(
+                agency=agency,
+                user=user,
+                new_email=None if snail else new_email,
+                snail_mail=bool(snail),
+                agency_info_updated=True,
+                before=before,
+            )
+            repair.tasks.set(
+                cls.objects.filter(agency=agency, resolved=False).filter(
+                    Q(email__in=old_primaries) | Q(email=None)
+                )
+            )
+        return repair
 
     @staticmethod
     def _portal_resends(foias):
@@ -1055,6 +1085,15 @@ class ReviewAgencyRepair(models.Model):
             foia for foia in self.skipped.all() if foia.pk in skipped_pks
         ]
         return shown
+
+    @property
+    def contact_only(self):
+        """Changed the agency's contact info without moving any requests"""
+        return (
+            self.agency_info_updated
+            and not self.requests_updated
+            and self.portal_display is None
+        )
 
     @property
     def backfilled(self):
