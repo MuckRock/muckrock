@@ -162,7 +162,7 @@ def redirect_flag(request, jurisdiction, jidx, slug, idx):
 
 
 def boilerplate(request):
-    """Return the boilerplate language for requests to the given agency"""
+    """Return the boilerplate language and any proxy warning for the given agencies"""
 
     p_int = re.compile(r"[0-9]+")
     agency_pks = request.GET.getlist("agencies")
@@ -173,8 +173,23 @@ def boilerplate(request):
     intro, outro = FOIATemplate.objects.render(
         agencies, request.user, None, split=True, html=True
     )
+    missing_proxy = [
+        agency
+        for agency in agencies.select_related("jurisdiction__parent")
+        if agency.get_proxy_info()["missing_proxy"]
+    ]
     return JsonResponse(
-        {"intro": linebreaks(intro.strip()), "outro": linebreaks(outro.strip())}
+        {
+            "intro": linebreaks(intro.strip()),
+            "outro": linebreaks(outro.strip()),
+            "proxy_warning": (
+                render_to_string(
+                    "forms/foia/proxy_warning.html", {"agencies": missing_proxy}
+                )
+                if missing_proxy
+                else ""
+            ),
+        }
     )
 
 
@@ -369,6 +384,7 @@ class AgencyComposerAutocomplete(AgencyAutocomplete):
         "jurisdiction__name",
         "jurisdiction__level",
         "jurisdiction__parent__abbrev",
+        "jurisdiction__parent__name",
     )
     create_field = "name"
     validate_create = True

@@ -7,8 +7,13 @@
       {% elif choice.uncooperative %}
         <span class="small red badge uncooperative">Scofflaw</span>
       {% elif choice.requires_proxy or choice.jurisdiction.legal.always_proxy %}
-        <span class="small yellow badge proxy">Proxy Required</span>
-        <span class="exempt-note">This agency doesn't accept out of state requesters, so a local volunteer will file it on your behalf once submitted.</span>
+        {% if choice.get_proxy_info.missing_proxy %}
+          <span class="small yellow badge proxy">Residents Only</span>
+          <span class="exempt-note">This agency doesn't accept out of state requesters and we don't have a volunteer filer in {{ choice.jurisdiction.legal.name }}. If you don't live in {{ choice.jurisdiction.legal.name }}, your request will likely be rejected.</span>
+        {% else %}
+          <span class="small yellow badge proxy">Proxy Required</span>
+          <span class="exempt-note">This agency doesn't accept out of state requesters, so a local volunteer will file it on your behalf once submitted.</span>
+        {% endif %}
       {% endif %}
       {% if choice.exempt_note %}
         <span class="exempt-note">{{ choice.exempt_note|safe }}</span>

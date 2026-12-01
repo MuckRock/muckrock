@@ -117,6 +117,9 @@ $(document).ready(function(){
       success: function(data) {
         $(".document-boilerplate.intro").html(data.intro);
         $(".document-boilerplate.outro").html(data.outro);
+        $("fieldset.proxy-warning")
+          .html(data.proxy_warning)
+          .prop("hidden", !data.proxy_warning);
         $(".tooltip").tooltipster({
           trigger: "custom",
           triggerOpen: {

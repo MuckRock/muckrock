@@ -1,0 +1,21 @@
+<div class="warning message">
+  <span class="symbol">
+    {% include 'lib/component/icon/warning.svg' %}
+  </span>
+  <span class="text">
+    <p><strong>Your request will likely be rejected if you don't live in the agency's state.</strong></p>
+    <p>
+      Requests to the following agencies require in-state residency, and we
+      don't currently have a volunteer who can file them for you:
+    </p>
+    <ul>
+      {% for agency in agencies %}
+        <li>{{ agency.name }} ({{ agency.jurisdiction.legal.name }})</li>
+      {% endfor %}
+    </ul>
+    {# TODO: replace this placeholder with the real proxy help doc URL #}
+    <p>
+      <a href="https://help.muckrock.com/PLACEHOLDER-proxy-help" target="_blank" rel="noopener noreferrer">Learn more about residency requirements.</a>
+    </p>
+  </span>
+</div>

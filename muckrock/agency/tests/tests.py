@@ -32,7 +32,10 @@ from muckrock.foia.factories import (
     FOIARequestFactory,
     FOIATemplateFactory,
 )
-from muckrock.jurisdiction.factories import LocalJurisdictionFactory
+from muckrock.jurisdiction.factories import (
+    LocalJurisdictionFactory,
+    StateJurisdictionFactory,
+)
 
 
 class TestAgencyUnit(TestCase):
@@ -330,3 +333,97 @@ class TestAgencyComposerAutocomplete(TestCase):
         assert agency.name == "Police Department"
         assert agency.jurisdiction == boston
         assert agency.status == "pending"
+
+    def _search_result(self, agency):
+        """The rendered autocomplete result for the agency"""
+        self.client.force_login(UserFactory())
+        response = self.client.get(
+            reverse("agency-composer-autocomplete"), {"q": agency.name}
+        )
+        return next(r for r in response.json()["results"] if r["id"] == str(agency.pk))
+
+    def test_proxy_agency_without_a_proxy_warns_the_request_will_likely_be_rejected(
+        self,
+    ):
+        agency = AgencyFactory(requires_proxy=True)
+
+        result = self._search_result(agency)
+
+        assert "Residents Only" in result["text"]
+        assert "likely be rejected" in result["text"]
+        assert "local volunteer will file" not in result["text"]
+        assert "Residents Only" in result["selected_text"]
+
+    def test_proxy_agency_with_a_proxy_promises_a_volunteer_filer(self):
+        agency = AgencyFactory(requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state=agency.jurisdiction.abbrev)
+
+        result = self._search_result(agency)
+
+        assert "Proxy Required" in result["text"]
+        assert "local volunteer will file" in result["text"]
+        assert "likely be rejected" not in result["text"]
+
+
+class TestComposerProxyWarning(TestCase):
+    """The composer warns about agencies that need an in-state requester when we
+    have no proxy for their state"""
+
+    def setUp(self):
+        FOIATemplateFactory.create()
+
+    def _proxy_warning(self, *agencies):
+        request = RequestFactory().get(
+            reverse("agency-boilerplate"), {"agencies": [a.pk for a in agencies]}
+        )
+        request = mock_middleware(request)
+        request.user = UserFactory()
+        return json.loads(boilerplate(request).content)["proxy_warning"]
+
+    def test_warns_when_the_state_has_no_proxy(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        warning = self._proxy_warning(agency)
+
+        assert "likely be rejected" in warning
+        assert agency.name in warning
+        assert "Massachusetts" in warning
+        assert "https://help.muckrock.com/" in warning
+
+    def test_names_the_state_for_a_local_agency(self):
+        agency = AgencyFactory(
+            jurisdiction=LocalJurisdictionFactory(), requires_proxy=True
+        )
+
+        warning = self._proxy_warning(agency)
+
+        assert "(Massachusetts)" in warning
+        assert "Boston" not in warning
+
+    def test_warns_when_the_jurisdiction_always_requires_a_proxy(self):
+        agency = AgencyFactory(jurisdiction=StateJurisdictionFactory(always_proxy=True))
+
+        assert "likely be rejected" in self._proxy_warning(agency)
+
+    def test_no_warning_when_the_state_has_a_proxy(self):
+        agency = AgencyFactory(requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state=agency.jurisdiction.abbrev)
+
+        assert self._proxy_warning(agency) == ""
+
+    def test_no_warning_when_the_agency_does_not_require_a_proxy(self):
+        assert self._proxy_warning(AgencyFactory()) == ""
+
+    def test_no_warning_when_no_agencies_are_selected(self):
+        assert self._proxy_warning() == ""
+
+    def test_lists_only_the_agencies_missing_a_proxy(self):
+        missing = AgencyFactory(requires_proxy=True)
+        texas = StateJurisdictionFactory(name="Texas", abbrev="TX")
+        covered = AgencyFactory(jurisdiction=texas, requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state="TX")
+
+        warning = self._proxy_warning(missing, covered)
+
+        assert missing.name in warning
+        assert covered.name not in warning
