@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 # Standard Library
+from datetime import timedelta
 from io import StringIO
 from unittest import mock
 
@@ -33,6 +34,39 @@ def make_variants(*emails):
     """
     return EmailAddress.objects.bulk_create(
         [EmailAddress(email=email) for email in emails]
+    )
+
+
+def days_ago(days):
+    """A timestamp the given number of days in the past"""
+    return timezone.now() - timedelta(days=days)
+
+
+def bounce(address, when):
+    """Record a bounce for an address, as the mailgun webhook does"""
+    EmailError.objects.create(
+        email=EmailCommunicationFactory(),
+        datetime=when,
+        recipient=address,
+        code="550",
+        error="mailbox unavailable",
+        event="failed",
+        reason="bounce",
+    )
+
+
+def reply_from(address, when):
+    """Record an incoming email sent from an address"""
+    EmailCommunicationFactory(from_email=address, sent_datetime=when)
+
+
+def open_by(address, when):
+    """Record an open of one of our emails by an address"""
+    EmailOpen.objects.create(
+        email=EmailCommunicationFactory(),
+        datetime=when,
+        event="opened",
+        recipient=address,
     )
 
 
@@ -233,15 +267,6 @@ class TestMergeRunBehavior(MergeEmailAddressesTestCase):
 class TestMergeFieldsAndRelations(MergeEmailAddressesTestCase):
     """Test how merge_email_addresses combines fields and moves references"""
 
-    def test_error_status_wins(self):
-        """A mailbox that bounces under one spelling bounces under all"""
-        upper, lower = make_variants("B@fbi.gov", "b@fbi.gov")
-        EmailAddress.objects.filter(pk=upper.pk).update(status="good")
-        EmailAddress.objects.filter(pk=lower.pk).update(status="error")
-        self.call()
-        upper.refresh_from_db()
-        assert upper.status == "error"
-
     def test_name_takes_the_surviving_rows_name_when_it_has_one(self):
         """The surviving row's own name wins"""
         upper, lower = make_variants("C@fbi.gov", "c@fbi.gov")
@@ -276,6 +301,70 @@ class TestMergeFieldsAndRelations(MergeEmailAddressesTestCase):
         link = links.get()
         assert link.request_type == "primary"
         assert link.email_type == "to"
+
+    def test_primary_and_appeal_links_both_survive(self):
+        """One mailbox can be an agency's primary and appeal contact
+
+        Those are two links with different request types.  Collapsing them
+        into one would leave the agency with no appeal email, and appeals
+        would fall back to fax or mail.
+        """
+        upper, lower = make_variants("Appeal@fbi.gov", "appeal@fbi.gov")
+        agency = AgencyFactory()
+        AgencyEmailFactory(
+            agency=agency, email=upper, request_type="primary", email_type="to"
+        )
+        AgencyEmailFactory(
+            agency=agency, email=lower, request_type="appeal", email_type="to"
+        )
+        self.call()
+        roles = sorted(
+            agency.agencyemail_set.filter(email__in=[upper.pk, lower.pk]).values_list(
+                "email", "request_type", "email_type"
+            )
+        )
+        assert roles == [(upper.pk, "appeal", "to"), (upper.pk, "primary", "to")]
+
+    def test_roles_on_the_surviving_row_are_kept(self):
+        """Links that already sat on one row are not collapsed by the merge
+
+        The agency never linked the other spelling; the merge still must not
+        cost it the appeal role it already had on the surviving row.
+        """
+        upper, lower = make_variants("Same@fbi.gov", "same@fbi.gov")
+        FOIARequestFactory.create_batch(3, email=upper)
+        agency = AgencyFactory()
+        AgencyEmailFactory(
+            agency=agency, email=upper, request_type="primary", email_type="to"
+        )
+        AgencyEmailFactory(
+            agency=agency, email=upper, request_type="appeal", email_type="to"
+        )
+        self.call()
+        roles = sorted(
+            agency.agencyemail_set.filter(email__in=[upper.pk, lower.pk]).values_list(
+                "request_type", "email_type"
+            )
+        )
+        assert roles == [("appeal", "to"), ("primary", "to")]
+
+    def test_same_request_type_keeps_the_most_specific_link(self):
+        """Within one request type, to beats cc for the same mailbox"""
+        upper, lower = make_variants("Cc@fbi.gov", "cc@fbi.gov")
+        agency = AgencyFactory()
+        AgencyEmailFactory(
+            agency=agency, email=upper, request_type="primary", email_type="cc"
+        )
+        AgencyEmailFactory(
+            agency=agency, email=lower, request_type="primary", email_type="to"
+        )
+        self.call()
+        roles = list(
+            agency.agencyemail_set.filter(email__in=[upper.pk, lower.pk]).values_list(
+                "request_type", "email_type"
+            )
+        )
+        assert roles == [("primary", "to")]
 
     def test_m2m_repoints_dedupe(self):
         """A communication holding two variants ends with one entry"""
@@ -334,3 +423,90 @@ class TestMergeFieldsAndRelations(MergeEmailAddressesTestCase):
         crowdsource.submission_emails.set([upper, lower])
         self.call()
         assert list(crowdsource.submission_emails.all()) == [upper]
+
+
+class TestMergeStatus(MergeEmailAddressesTestCase):
+    """Test how merge_email_addresses settles spellings that disagree on status
+
+    A mailbox is one mailbox whatever its case, so the merged row needs one
+    status.  Only a bounce is evidence of failure: both code paths that mark
+    an address as error record one.  The newest evidence wins -- a bounce
+    against a reply from the address or an open of our mail.
+
+    Each test starts the surviving row on the opposite of the expected status,
+    so neither "keep the survivor's status" nor "error always wins" passes.
+    """
+
+    def make_mixed(self, local, survivor_status):
+        """Two spellings of one mailbox that disagree, survivor first"""
+        survivor, other = make_variants(f"{local.upper()}@fbi.gov", f"{local}@fbi.gov")
+        FOIARequestFactory.create_batch(3, email=survivor)
+        other_status = "good" if survivor_status == "error" else "error"
+        EmailAddress.objects.filter(pk=survivor.pk).update(status=survivor_status)
+        EmailAddress.objects.filter(pk=other.pk).update(status=other_status)
+        return survivor, other
+
+    def test_error_with_no_bounce_record_does_not_win(self):
+        """An error flag with no bounce behind it is not evidence"""
+        survivor, _other = self.make_mixed("noproof", survivor_status="error")
+        self.call()
+        survivor.refresh_from_db()
+        assert survivor.status == "good"
+
+    def test_reply_after_the_last_bounce_means_working(self):
+        """A mailbox that wrote to us after it bounced is working"""
+        survivor, other = self.make_mixed("revived", survivor_status="error")
+        bounce(survivor, days_ago(400))
+        reply_from(other, days_ago(30))
+        self.call()
+        survivor.refresh_from_db()
+        assert survivor.status == "good"
+
+    def test_open_after_the_last_bounce_means_working(self):
+        """An open of our mail after the bounce also counts"""
+        survivor, other = self.make_mixed("opened", survivor_status="error")
+        bounce(survivor, days_ago(60))
+        open_by(other, days_ago(1))
+        self.call()
+        survivor.refresh_from_db()
+        assert survivor.status == "good"
+
+    def test_bounce_after_the_last_sign_of_life_means_error(self):
+        """A recent bounce on the lowercase row outranks older activity
+
+        Since #2273 the bounce webhook records the lowercase row, while the
+        request still points at a capitalized row marked good.  That bounce is
+        the newest thing known about the mailbox.
+        """
+        survivor, other = self.make_mixed("dead", survivor_status="good")
+        open_by(survivor, days_ago(30))
+        bounce(other, days_ago(1))
+        self.call()
+        survivor.refresh_from_db()
+        assert survivor.status == "error"
+
+    def test_bounce_with_no_sign_of_life_means_error(self):
+        """A bounce with nothing after it is still a dead mailbox"""
+        survivor, other = self.make_mixed("silent", survivor_status="good")
+        bounce(other, days_ago(10))
+        self.call()
+        survivor.refresh_from_db()
+        assert survivor.status == "error"
+
+    def test_agreeing_spellings_keep_their_status(self):
+        """Only disagreement is settled
+
+        A mailbox errored under every spelling stays errored, even with no
+        bounce record behind it.
+        """
+        upper, lower = make_variants("Agree@fbi.gov", "agree@fbi.gov")
+        EmailAddress.objects.filter(pk__in=[upper.pk, lower.pk]).update(status="error")
+        self.call()
+        assert EmailAddress.objects.get(email="agree@fbi.gov").status == "error"
+
+    def test_dry_run_reports_the_status_decision(self):
+        """The dry-run report shows how a disagreement will be settled"""
+        _survivor, other = self.make_mixed("report", survivor_status="good")
+        bounce(other, days_ago(400))
+        output = self.call("--dry-run")
+        assert "status: error + good -> error" in output
