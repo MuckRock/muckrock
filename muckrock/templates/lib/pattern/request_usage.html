@@ -4,6 +4,7 @@ An organization's request balance, split into its monthly allowance (with how
 much is spent) and the purchased requests that never expire.
 ---
 * 'organization' (required): the organization to show
+* 'refresh' (optional): the date the monthly allowance renews
 {% endcomment %}
 {% with allowance=organization.requests_per_month used=organization.monthly_requests_used purchased=organization.number_requests subject=organization.individual|yesno:"You have,This organization has" pronoun=organization.individual|yesno:"your,its" %}
   <div class="request-usage">
@@ -22,6 +23,9 @@ much is spent) and the purchased requests that never expire.
         aria-valuemax="{{ allowance }}"
         aria-valuenow="{{ used }}"
       ><span class="meter" style="width: {{ percent_used }}%"></span></div>
+      {% if refresh %}
+        <p class="help-text">Request count will refresh on {{ refresh|date }}.</p>
+      {% endif %}
     {% else %}
       <dfn>Requests</dfn>
     {% endif %}
