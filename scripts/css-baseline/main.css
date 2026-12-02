@@ -4956,6 +4956,49 @@ html {
   display: flex;
 }
 
+.profile .metadata .request-usage {
+  margin-bottom: 1.1875rem;
+}
+
+.profile .metadata .request-usage dfn {
+  font-size: 0.6875rem;
+  margin-bottom: 0;
+}
+
+.profile .metadata .request-usage .request-usage-title {
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 0.59375rem;
+  margin-bottom: 0.296875rem;
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.profile .metadata .request-usage .request-usage-count {
+  font-size: 0.8125rem;
+  color: #616c7a;
+}
+
+.profile .metadata .request-usage .progress {
+  margin-bottom: 0.296875rem;
+}
+
+.profile .metadata .request-usage .progress .meter {
+  background: #4582cc;
+}
+
+.profile .metadata .request-usage .progress.caution .meter {
+  background: #d3bc35;
+}
+
+.profile .metadata .request-usage .progress.danger .meter {
+  background: #cc5c52;
+}
+
+.profile .metadata .request-usage .help-text {
+  margin-bottom: 0;
+}
+
 .account.profile .fullname {
   margin-bottom: 0;
 }

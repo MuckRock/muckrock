@@ -48,6 +48,26 @@ class TestOrganization(TestCase):
         assert org.has_admin(users[0])
         assert not org.has_admin(users[1])
 
+    def test_monthly_requests_used_is_allowance_minus_balance(self):
+        """Used is what the monthly balance has dropped by from the allowance"""
+        org = Organization(requests_per_month=20, monthly_requests=5)
+        assert org.monthly_requests_used == 15
+
+    def test_monthly_requests_used_is_zero_without_an_allowance(self):
+        """An organization with no plan has used none of its monthly requests"""
+        org = Organization(requests_per_month=0, monthly_requests=0)
+        assert org.monthly_requests_used == 0
+
+    def test_monthly_requests_used_is_not_negative(self):
+        """A balance above the allowance, as after a return, has used none"""
+        org = Organization(requests_per_month=20, monthly_requests=25)
+        assert org.monthly_requests_used == 0
+
+    def test_monthly_requests_used_does_not_exceed_the_allowance(self):
+        """A balance driven below zero has used no more than the whole allowance"""
+        org = Organization(requests_per_month=20, monthly_requests=-3)
+        assert org.monthly_requests_used == 20
+
     def test_make_requests(self):
         """Test Org make_requests method"""
         org = OrganizationFactory(monthly_requests=10, number_requests=10)

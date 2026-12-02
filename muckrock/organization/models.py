@@ -139,6 +139,16 @@ class Organization(models.Model):
         else:
             return self.name
 
+    @property
+    def monthly_requests_used(self):
+        """Monthly requests spent this period, kept within the allowance.
+
+        `monthly_requests` is the balance left, not the allowance, and
+        `return_requests` can push it above `requests_per_month` after a reset.
+        """
+        remaining = min(max(self.monthly_requests, 0), self.requests_per_month)
+        return self.requests_per_month - remaining
+
     def get_absolute_url(self):
         """The url for this object"""
         return reverse("org-detail", kwargs={"slug": self.slug})

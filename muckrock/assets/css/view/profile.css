@@ -53,6 +53,45 @@
     }
 }
 
+.profile .metadata .request-usage {
+    margin-bottom: var(--vr);
+    /* the generic .metadata dfn rule makes a label heading-sized with a line of */
+    /* space under it, unlike the other stat labels in this sidebar */
+    dfn {
+        margin-bottom: 0;
+        font-size: var(--size-1);
+    }
+    .request-usage-title {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        column-gap: calc(var(--vr) * 0.5);
+        margin-bottom: calc(var(--vr) * 0.25);
+    }
+    .request-usage-count {
+        font-size: var(--size-2);
+        color: var(--color-grey-3);
+    }
+    /* The bar fills as requests are spent, so it stays neutral until the */
+    /* allowance runs low. */
+    .progress {
+        margin-bottom: calc(var(--vr) * 0.25);
+        .meter {
+            background: var(--color-blue);
+        }
+        &.caution .meter {
+            background: var(--color-yellow);
+        }
+        &.danger .meter {
+            background: var(--color-red);
+        }
+    }
+    .help-text {
+        margin-bottom: 0;
+    }
+}
+
 .account.profile {
     .fullname {
         margin-bottom: 0;
