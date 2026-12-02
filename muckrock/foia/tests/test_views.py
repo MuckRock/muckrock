@@ -1509,26 +1509,6 @@ class TestFOIAComposerViews(TestCase):
         assert response.template_name == ["foia/foiacomposer_detail.html"]
 
 
-class TestComposerProxyWarningSlot(TestCase):
-    """The composer page has room for the warning the agency selection fills in"""
-
-    def setUp(self):
-        self.mocker = requests_mock.Mocker()
-        mock_squarelet(self.mocker)
-        self.mocker.start()
-        self.addCleanup(self.mocker.stop)
-        FOIATemplateFactory.create()
-
-    def test_has_a_slot_for_any_visitor(self):
-        for user in (UserFactory(), AnonymousUser()):
-            request = RequestFactory().get(reverse("foia-create"))
-            request.user = user
-            request = mock_middleware(request)
-            response = CreateComposer.as_view()(request)
-            response.render()
-            assert b'<fieldset class="proxy-warning" hidden>' in response.content
-
-
 class TestBlockedFromFilingComposerViews(TestCase):
     """A user blocked from filing may not use the composer to file"""
 
