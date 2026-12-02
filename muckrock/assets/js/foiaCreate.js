@@ -15,6 +15,53 @@ $(document).ready(function(){
   var agencyInput = agencyField.find('input');
   var agencyWidget = $("#id_agencies");
 
+  var tooltipOptions = {
+    trigger: "custom",
+    triggerOpen: {
+      click: true,
+      mouseenter: true,
+      touchstart: true,
+      tap: true
+    },
+    triggerClose: {
+      click: true,
+      mouseleave: true,
+      originClick: true,
+      tap: true,
+      touchleave: true
+    }
+  };
+
+  // Select2 renders the residency badges after page load, so their tooltips
+  // are created on first hover or focus. Tooltipster strips the badge's title
+  // on init; the badge's aria-describedby note keeps the text for screen readers.
+  $(document).on("mouseenter focusin", ".badge.residency", function(event) {
+    var badge = $(this);
+    if (!badge.hasClass("tooltipstered")) {
+      badge.tooltipster($.extend({}, tooltipOptions, {
+        content: badge.find(".residency-note").text(),
+        interactive: true,
+        maxWidth: 320
+      })).tooltipster("open");
+    } else if (event.type === "focusin") {
+      // Tooltipster only opens on the triggers set above, which exclude focus.
+      badge.tooltipster("open");
+    }
+  });
+  $(document).on("focusout", ".badge.residency.tooltipstered", function() {
+    $(this).tooltipster("close");
+  });
+  $(document).on("keydown", ".badge.residency.tooltipstered", function(e) {
+    if (e.key === "Escape") {
+      $(this).tooltipster("close");
+    }
+  });
+  // Choosing an option removes the badge the tooltip belongs to, which
+  // tooltipster only notices after a delay.
+  agencyWidget.on("select2:closing", function() {
+    $(".badge.residency.tooltipstered").tooltipster("close");
+  });
+
   function updateRequestCount(num) {
     var requestsLeft = $(".requests-left"),
     hasMonthly = requestsLeft.data("month") || 0,
@@ -120,22 +167,7 @@ $(document).ready(function(){
         $("fieldset.proxy-warning")
           .html(data.proxy_warning)
           .prop("hidden", !data.proxy_warning);
-        $(".tooltip").tooltipster({
-          trigger: "custom",
-          triggerOpen: {
-            click: true,
-            mouseenter: true,
-            touchstart: true,
-            tap: true
-          },
-          triggerClose: {
-            click: true,
-            mouseleave: true,
-            originClick: true,
-            tap: true,
-            touchleave: true
-          }
-        });
+        $(".tooltip").tooltipster(tooltipOptions);
       }
     });
 

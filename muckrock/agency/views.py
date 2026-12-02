@@ -173,20 +173,21 @@ def boilerplate(request):
     intro, outro = FOIATemplate.objects.render(
         agencies, request.user, None, split=True, html=True
     )
-    missing_proxy = [
-        agency
-        for agency in agencies.select_related("jurisdiction__parent")
-        if agency.get_proxy_info()["missing_proxy"]
-    ]
+    states = sorted(
+        {
+            agency.jurisdiction.legal
+            for agency in agencies.select_related("jurisdiction__parent")
+            if agency.get_proxy_info()["missing_proxy"]
+        },
+        key=lambda jurisdiction: jurisdiction.name,
+    )
     return JsonResponse(
         {
             "intro": linebreaks(intro.strip()),
             "outro": linebreaks(outro.strip()),
             "proxy_warning": (
-                render_to_string(
-                    "forms/foia/proxy_warning.html", {"agencies": missing_proxy}
-                )
-                if missing_proxy
+                render_to_string("forms/foia/proxy_warning.html", {"states": states})
+                if states
                 else ""
             ),
         }
@@ -465,8 +466,8 @@ class AgencyComposerAutocomplete(AgencyAutocomplete):
         )
 
     def get_selected_result_label(self, result):
-        """Show full template for selected label"""
-        return self.get_result_label(result)
+        """Show full template for selected label, where badges can take focus"""
+        return render_to_string(self.template, {"choice": result, "selected": True})
 
     def get_create_option(self, context, q):
         """Split the jurisdiction out for the create option"""

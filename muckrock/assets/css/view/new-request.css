@@ -226,6 +226,18 @@
       }
     }
 
+    /* The shared warning colours are 3.8:1 on this yellow, and the blue links
+       3.3:1, short of the 4.5:1 text needs. */
+    .proxy-warning {
+        .message.warning {
+            color: var(--color-yellow-darker);
+        }
+        a {
+            color: inherit;
+            text-decoration: underline;
+        }
+    }
+
     footer.footer--submit, footer.footer--signup {
         padding: var(--vr);
         border-bottom-left-radius: var(--border-radius);

@@ -8,8 +8,16 @@
         <span class="small red badge uncooperative">Scofflaw</span>
       {% elif choice.requires_proxy or choice.jurisdiction.legal.always_proxy %}
         {% if choice.get_proxy_info.missing_proxy %}
-          <span class="small yellow badge proxy">Residents Only</span>
-          <span class="exempt-note">This agency doesn't accept out of state requesters and we don't have a volunteer filer in {{ choice.jurisdiction.legal.name }}. If you don't live in {{ choice.jurisdiction.legal.name }}, your request will likely be rejected.</span>
+          {% with state=choice.jurisdiction.legal.name %}
+            {% with note="This agency doesn't accept out of state requesters and we don't have a volunteer filer in "|add:state|add:". If you don't live in "|add:state|add:", your request will likely be rejected." %}
+              {# The title is the fallback where the composer's tooltip script is absent. #}
+              <span class="small yellow-light badge proxy residency" title="{{ note }}"
+                {% if selected %}tabindex="0" aria-describedby="residency-note-{{ choice.pk }}"{% endif %}>
+                Residency Requirement
+                <span class="residency-note" {% if selected %}id="residency-note-{{ choice.pk }}"{% endif %} hidden>{{ note }}</span>
+              </span>
+            {% endwith %}
+          {% endwith %}
         {% else %}
           <span class="small yellow badge proxy">Proxy Required</span>
           <span class="exempt-note">This agency doesn't accept out of state requesters, so a local volunteer will file it on your behalf once submitted.</span>

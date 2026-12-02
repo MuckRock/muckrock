@@ -853,6 +853,16 @@ br.nomb {
   background: #d3bc35;
 }
 
+.yellow-light.badge {
+  background: #f8e8ca;
+  color: #7a5c1f;
+  border: 1px solid #947026;
+}
+
+.badge.residency {
+  cursor: help;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -6207,6 +6217,15 @@ html {
 
 .new-request .tags .select2-selection__choice__remove {
   filter: brightness(0%);
+}
+
+.new-request .proxy-warning .message.warning {
+  color: #7a5c1f;
+}
+
+.new-request .proxy-warning a {
+  color: inherit;
+  text-decoration: underline;
 }
 
 .new-request footer.footer--signup,
