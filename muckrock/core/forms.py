@@ -4,7 +4,6 @@ Forms for MuckRock
 
 # Django
 from django import forms
-from django.conf import settings
 from django.utils import formats
 
 # Standard Library
@@ -12,7 +11,6 @@ from datetime import date, datetime
 
 # Third Party
 from dal.autocomplete import TaggitSelect2
-from phonenumber_field.formfields import PhoneNumberField
 from taggit.forms import TagField
 
 
@@ -82,35 +80,3 @@ class SearchForm(forms.Form):
     q = forms.CharField(
         required=False, label="Search", widget=forms.TextInput(attrs={"type": "search"})
     )
-
-
-class StripeForm(forms.Form):
-    """A form to collect a stripe token for a given amount and email."""
-
-    # remove after crowdunds and donations moved to stripe
-    stripe_pk = forms.CharField(
-        initial=settings.STRIPE_PUB_KEY, required=False, widget=forms.HiddenInput
-    )
-    stripe_token = forms.CharField(
-        widget=forms.HiddenInput(attrs={"autocomplete": "off"})
-    )
-    stripe_email = forms.EmailField(widget=forms.HiddenInput)
-    stripe_fee = forms.IntegerField(initial=0, required=False, widget=forms.HiddenInput)
-    stripe_label = forms.CharField(
-        initial="Buy", required=False, widget=forms.HiddenInput
-    )
-    stripe_description = forms.CharField(required=False, widget=forms.HiddenInput)
-    stripe_bitcoin = forms.BooleanField(
-        initial=True, required=False, widget=forms.HiddenInput
-    )
-    stripe_amount = forms.IntegerField(min_value=0)
-    type = forms.ChoiceField(choices=(("one-time", "One Time"), ("monthly", "Monthly")))
-
-
-class DonateForm(StripeForm):
-    """A form for donations"""
-
-    name = forms.CharField(required=False)
-    phone = PhoneNumberField(required=False)
-    why = forms.CharField(required=False)
-    address = forms.CharField(required=False)
