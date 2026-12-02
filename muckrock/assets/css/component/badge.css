@@ -29,11 +29,10 @@
 }
 
 /* --color-yellow-dark text on this tint is 3.8:1, short of the 4.5:1 small
-   text needs; the border keeps it visible against a white background. */
+   text needs. */
 .yellow-light.badge {
     background: var(--color-yellow-light);
     color: var(--color-yellow-darker);
-    border: var(--border-width) solid var(--color-yellow-dark);
 }
 
 .badge.residency {

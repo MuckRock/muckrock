@@ -856,7 +856,6 @@ br.nomb {
 .yellow-light.badge {
   background: #f8e8ca;
   color: #7a5c1f;
-  border: 1px solid #947026;
 }
 
 .badge.residency {
@@ -11548,4 +11547,57 @@ span.linenos.special {
 
 .codehilite .il {
   color: #666666;
+}
+
+.tooltipster-sidetip {
+  --tooltip-background: color-mix(in srgb, #1e2329 90%, #00000000);
+}
+
+.tooltipster-sidetip .tooltipster-box {
+  background: var(--tooltip-background);
+  border: none;
+}
+
+.tooltipster-sidetip .tooltipster-content {
+  font-size: 0.8125rem;
+}
+
+.tooltipster-sidetip .tooltipster-arrow-border {
+  display: none;
+}
+
+.tooltipster-sidetip.tooltipster-top .tooltipster-box {
+  margin-bottom: 10px;
+}
+
+.tooltipster-sidetip.tooltipster-top .tooltipster-arrow-background {
+  border-top-color: var(--tooltip-background);
+  top: 0;
+}
+
+.tooltipster-sidetip.tooltipster-bottom .tooltipster-box {
+  margin-top: 10px;
+}
+
+.tooltipster-sidetip.tooltipster-bottom .tooltipster-arrow-background {
+  border-bottom-color: var(--tooltip-background);
+  top: 0;
+}
+
+.tooltipster-sidetip.tooltipster-left .tooltipster-box {
+  margin-right: 10px;
+}
+
+.tooltipster-sidetip.tooltipster-left .tooltipster-arrow-background {
+  border-left-color: var(--tooltip-background);
+  left: 0;
+}
+
+.tooltipster-sidetip.tooltipster-right .tooltipster-box {
+  margin-left: 10px;
+}
+
+.tooltipster-sidetip.tooltipster-right .tooltipster-arrow-background {
+  border-right-color: var(--tooltip-background);
+  left: 0;
 }
