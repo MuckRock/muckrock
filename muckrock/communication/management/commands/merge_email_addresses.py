@@ -13,7 +13,7 @@ Run with --dry-run first.  The plan it prints is the review artifact.
 # Django
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Max
 from django.db.models.functions import Lower
 
 # Standard Library
@@ -21,17 +21,26 @@ import sys
 from collections import defaultdict, namedtuple
 
 # MuckRock
-from muckrock.communication.models import EmailAddress
+from muckrock.communication.models import (
+    EmailAddress,
+    EmailCommunication,
+    EmailError,
+    EmailOpen,
+)
 
 # Most specific first -- used to pick the surviving AgencyEmail link when
-# collapsing duplicate (agency, email) rows.
-REQUEST_TYPE_RANK = ["primary", "appeal", "none"]
+# collapsing duplicate links of one request type.
 EMAIL_TYPE_RANK = ["to", "cc", "none"]
 
 
 # One mailbox's rows, the survivor already chosen, plus the reference weights
 # that chose it -- carried together so the report and the merge agree.
 Group = namedtuple("Group", ["canonical_pk", "pks", "weights", "breakdown"])
+
+# How a disagreement over status is settled, with the evidence behind it
+StatusDecision = namedtuple(
+    "StatusDecision", ["status", "statuses", "last_bounce", "last_alive"]
+)
 
 
 def _rank(value, ranking):
@@ -40,6 +49,56 @@ def _rank(value, ranking):
         return ranking.index(value)
     except ValueError:
         return len(ranking)
+
+
+def _latest(queryset, field):
+    """The newest value of a datetime field, or None"""
+    return queryset.aggregate(latest=Max(field))["latest"]
+
+
+def _decide_status(addresses):
+    """Settle spellings of one mailbox that disagree on status
+
+    Returns None when every spelling agrees, since nothing needs deciding.
+
+    Only a bounce counts as evidence that a mailbox failed: both code paths
+    that mark an address as error -- the mailgun bounce webhook and a failed
+    send -- record an EmailError at the same moment, so an error flag with no
+    bounce behind it came from an admin edit or predates bounce records.  A
+    reply from the address or an open of our mail counts as evidence that it
+    works.  The newest evidence wins, and with no bounce at all the mailbox is
+    treated as working.
+
+    Getting this wrong is not symmetric.  A wrongly working address corrects
+    itself: the next send bounces, the webhook marks it error and the request
+    falls back to fax or mail.  A wrongly errored address stays that way --
+    nothing ever sets an address back to good -- and quietly diverts every
+    request routed to it.
+    """
+    statuses = sorted({address.status for address in addresses})
+    if len(statuses) == 1:
+        return None
+    pks = [address.pk for address in addresses]
+    last_bounce = _latest(EmailError.objects.filter(recipient__in=pks), "datetime")
+    signs_of_life = [
+        _latest(EmailCommunication.objects.filter(from_email__in=pks), "sent_datetime"),
+        _latest(EmailOpen.objects.filter(recipient__in=pks), "datetime"),
+    ]
+    last_alive = max((when for when in signs_of_life if when), default=None)
+    bounced_last = last_bounce is not None and (
+        last_alive is None or last_bounce > last_alive
+    )
+    return StatusDecision(
+        status="error" if bounced_last else "good",
+        statuses=statuses,
+        last_bounce=last_bounce,
+        last_alive=last_alive,
+    )
+
+
+def _day(when):
+    """A datetime as a date for the report"""
+    return when.date().isoformat() if when else "none"
 
 
 class Command(BaseCommand):
@@ -182,6 +241,13 @@ class Command(BaseCommand):
                 for a in losers
             )
         )
+        decision = _decide_status([canonical] + losers)
+        if decision:
+            self.stdout.write(
+                f"      status: {' + '.join(decision.statuses)} -> {decision.status} "
+                f"(last bounce {_day(decision.last_bounce)}, "
+                f"last reply or open {_day(decision.last_alive)})"
+            )
         for relation, counts in group.breakdown.items():
             moving = sum(
                 count for pk, count in counts.items() if pk != group.canonical_pk
@@ -240,12 +306,12 @@ class Command(BaseCommand):
     def _resolve_fields(canonical, losers):
         """Merge the scalar fields onto the surviving row
 
-        status is error if any member errored -- a mailbox that bounces under
-        one spelling bounces under all of them.  name takes the first non
-        blank, preferring the canonical row's.
+        status follows _decide_status when the spellings disagree.  name takes
+        the first non blank, preferring the canonical row's.
         """
-        if any(a.status == "error" for a in [canonical] + losers):
-            canonical.status = "error"
+        decision = _decide_status([canonical] + losers)
+        if decision:
+            canonical.status = decision.status
         if not canonical.name:
             for loser in losers:
                 if loser.name:
@@ -254,7 +320,13 @@ class Command(BaseCommand):
 
     @staticmethod
     def _collapse_agency_emails(canonical, loser_pks):
-        """Collapse duplicate (agency, email) links, keeping the most specific
+        """Collapse duplicate (agency, email) links without losing a role
+
+        One mailbox can hold several roles for one agency -- it is often both
+        the primary and the appeal contact, which are separate links.  So at
+        most one link survives per request type, the most specific email type
+        (to, then cc) winning.  A link with request type "none" carries no role
+        and is dropped when the agency has a real one for the mailbox.
 
         Done before the generic FK repoint because AgencyEmail has no unique
         constraint to lean on: repointing blindly would leave an agency with
@@ -264,27 +336,32 @@ class Command(BaseCommand):
         # MuckRock
         from muckrock.agency.models import AgencyEmail
 
-        links = list(AgencyEmail.objects.filter(email__in=[canonical.pk] + loser_pks))
-        by_agency = defaultdict(list)
+        links = AgencyEmail.objects.filter(email__in=[canonical.pk] + loser_pks)
+        by_agency = defaultdict(lambda: defaultdict(list))
         for link in links:
-            by_agency[link.agency_id].append(link)
+            by_agency[link.agency_id][link.request_type].append(link)
 
-        for agency_links in by_agency.values():
-            agency_links.sort(
-                key=lambda link: (
-                    _rank(link.request_type, REQUEST_TYPE_RANK),
-                    _rank(link.email_type, EMAIL_TYPE_RANK),
-                    link.pk,
+        duplicates = []
+        for by_type in by_agency.values():
+            survivors = []
+            for type_links in by_type.values():
+                type_links.sort(
+                    key=lambda link: (_rank(link.email_type, EMAIL_TYPE_RANK), link.pk)
                 )
-            )
-            survivor, duplicates = agency_links[0], agency_links[1:]
-            if survivor.email_id != canonical.pk:
-                survivor.email = canonical
-                survivor.save()
-            if duplicates:
-                AgencyEmail.objects.filter(
-                    pk__in=[link.pk for link in duplicates]
-                ).delete()
+                survivors.append(type_links[0])
+                duplicates.extend(type_links[1:])
+            if any(link.request_type != "none" for link in survivors):
+                duplicates.extend(
+                    link for link in survivors if link.request_type == "none"
+                )
+                survivors = [link for link in survivors if link.request_type != "none"]
+            for survivor in survivors:
+                if survivor.email_id != canonical.pk:
+                    survivor.email = canonical
+                    survivor.save()
+
+        if duplicates:
+            AgencyEmail.objects.filter(pk__in=[link.pk for link in duplicates]).delete()
 
     @staticmethod
     def _repoint_fk(rel, canonical, loser_pks):
