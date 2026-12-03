@@ -414,6 +414,11 @@ def serialize_channels(agency, channels=None):
         "portal_types": [
             {"value": value, "label": label} for value, label in REPAIR_PORTAL_TYPES
         ],
+        # So the contact form can warn before a broken fax is made primary
+        "broken_faxes": sorted(
+            phone.number.as_e164
+            for phone in agency.phones.filter(type="fax", status="error")
+        ),
     }
 
 
