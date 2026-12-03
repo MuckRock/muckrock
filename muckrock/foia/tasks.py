@@ -65,7 +65,13 @@ from muckrock.foia.models import (
     FOIARequest,
     RawEmail,
 )
-from muckrock.gloo.app.process_request import RequestStatus, process_request
+from muckrock.gloo.app.process_request import (
+    CONTEXT_MESSAGES,
+    RequestContext,
+    RequestStatus,
+    ThreadMessage,
+    process_request,
+)
 from muckrock.task.models import ResponseTask, SnailMailTask
 
 foia_url = r"(?P<jurisdiction>[\w\d_-]+)-(?P<jidx>\d+)/(?P<slug>[\w\d_-]+)-(?P<idx>\d+)"
@@ -454,6 +460,33 @@ def resolve_gloo_if_possible(resp_task, extracted_data):
         logger.error("gloo account does not exist")
 
 
+def gloo_context(comm):
+    """What was known about the request before this communication arrived"""
+    earlier = comm.foia.communications.filter(datetime__lt=comm.datetime).order_by(
+        "-datetime"
+    )
+    # each communication records the status it set the request to
+    prior_status = (
+        earlier.exclude(status__isnull=True)
+        .exclude(status="")
+        .values_list("status", flat=True)
+        .first()
+    )
+    first = earlier.last()
+    return RequestContext(
+        prior_status=prior_status,
+        request_text=first.communication if first else "",
+        thread=[
+            ThreadMessage(
+                date=c.datetime.isoformat(),
+                from_agency=c.response,
+                text=c.communication,
+            )
+            for c in earlier[:CONTEXT_MESSAGES]
+        ],
+    )
+
+
 @shared_task(
     ignore_result=True,
     max_retries=10,
@@ -504,6 +537,7 @@ def classify_status(task_pk, **kwargs):
                 process_request(
                     resp_task.communication.communication,
                     "\n\n".join(file_text),
+                    gloo_context(resp_task.communication),
                     task_url=settings.MUCKROCK_URL + resp_task.get_absolute_url(),
                     request_url=settings.MUCKROCK_URL
                     + resp_task.communication.foia.get_absolute_url(),

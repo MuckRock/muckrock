@@ -6,6 +6,7 @@ Tests for the classifing of new communications
 from django.test import TestCase
 
 # Standard Library
+from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 
 # Third Party
@@ -13,8 +14,13 @@ from constance.test import override_config
 
 # MuckRock
 from muckrock.core.factories import UserFactory
-from muckrock.foia.factories import FOIACommunicationFactory, FOIAFileFactory
-from muckrock.foia.tasks import classify_status
+from muckrock.foia.factories import (
+    FOIACommunicationFactory,
+    FOIAFileFactory,
+    FOIARequestFactory,
+)
+from muckrock.foia.tasks import classify_status, gloo_context
+from muckrock.gloo.app.process_request import CONTEXT_MESSAGES
 from muckrock.task.factories import ResponseTaskFactory
 
 
@@ -69,3 +75,87 @@ class TestFOIAClassify(TestCase):
         comm.foia.refresh_from_db()
         assert task.resolved
         assert comm.foia.status == "done"
+
+
+class TestGlooContext(TestCase):
+    """Test the request history sent to gloo with a new communication"""
+
+    def setUp(self):
+        self.foia = FOIARequestFactory()
+        self.start = datetime(2026, 9, 1, tzinfo=timezone.utc)
+
+    def comm(self, day, **kwargs):
+        return FOIACommunicationFactory(
+            foia=self.foia, datetime=self.start + timedelta(days=day), **kwargs
+        )
+
+    def test_includes_request_status_and_earlier_messages(self):
+        self.comm(0, communication="Please send the records", response=False)
+        self.comm(5, communication="Request received", response=True, status="ack")
+        self.comm(9, communication="Records attached", response=True, status="done")
+        latest = self.comm(12, communication="Response was sent", response=True)
+
+        context = gloo_context(latest)
+
+        assert context.prior_status == "done"
+        assert context.request_text == "Please send the records"
+        assert [(m.date[:10], m.from_agency, m.text) for m in context.thread] == [
+            ("2026-09-10", True, "Records attached"),
+            ("2026-09-06", True, "Request received"),
+            ("2026-09-01", False, "Please send the records"),
+        ]
+
+    def test_ignores_later_communications(self):
+        self.comm(0, communication="Please send the records", status="submitted")
+        latest = self.comm(3, communication="Request received", response=True)
+        self.comm(6, communication="Records attached", response=True, status="done")
+
+        context = gloo_context(latest)
+
+        assert context.prior_status == "submitted"
+        assert [m.text for m in context.thread] == ["Please send the records"]
+
+    def test_prior_status_skips_communications_without_one(self):
+        self.comm(0, status="submitted")
+        self.comm(2, status="processed")
+        self.comm(4, status="")
+        self.comm(6, status=None)
+        latest = self.comm(8)
+
+        assert gloo_context(latest).prior_status == "processed"
+
+    def test_sends_only_the_latest_messages(self):
+        self.comm(0, communication="Please send the records")
+        for day in range(1, CONTEXT_MESSAGES + 3):
+            self.comm(day, communication=f"Message {day}")
+        latest = self.comm(30)
+
+        context = gloo_context(latest)
+
+        assert context.request_text == "Please send the records"
+        assert [m.text for m in context.thread] == [
+            f"Message {day}" for day in range(CONTEXT_MESSAGES + 2, 2, -1)
+        ]
+
+    def test_first_communication_has_no_context(self):
+        first = self.comm(0)
+
+        context = gloo_context(first)
+
+        assert context.prior_status is None
+        assert context.request_text == ""
+        assert not context.thread
+
+    @override_config(ENABLE_GLOO=True, USE_GLOO=False)
+    @patch("asyncio.run", Mock(return_value=_gloo_result("processed")))
+    @patch("muckrock.foia.tasks.process_request")
+    def test_classifier_sends_context(self, mock_process):
+        self.comm(0, communication="Please send the records", status="submitted")
+        latest = self.comm(3, communication="Request received", response=True)
+        task = ResponseTaskFactory(communication=latest)
+
+        classify_status.apply(args=(task.pk,), throw=True)
+
+        context = mock_process.call_args.args[2]
+        assert context.prior_status == "submitted"
+        assert context.request_text == "Please send the records"
