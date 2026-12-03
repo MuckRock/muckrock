@@ -56,15 +56,19 @@
         {% empty %}
           No specific channel
         {% endfor %}
-        {% if repair.agency_info_updated and repair.before.primary_emails %}
+        {% if repair.agency_info_updated and repair.before.primary_emails %}{% if repair.new_email_display or repair.snail_mail %}
           <div>Primary: <code>{{ repair.before.primary_emails|join:", " }}</code></div>
-        {% endif %}
+        {% endif %}{% endif %}
+        {% if repair.new_fax or repair.snail_mail %}{% if repair.before.primary_faxes %}
+          <div>Primary fax: <code>{{ repair.before.primary_faxes|join:", " }}</code></div>
+        {% endif %}{% endif %}
       </td>
       <td>
         {% if repair.portal_display %}
           Portal: {{ repair.portal_display }}
-        {% elif repair.new_email_display %}
-          <code>{{ repair.new_email_display }}</code>
+        {% elif repair.new_email_display or repair.new_fax %}
+          {% if repair.new_email_display %}<div><code>{{ repair.new_email_display }}</code></div>{% endif %}
+          {% if repair.new_fax %}<div>Fax: <code>{{ repair.new_fax.number.as_national }}</code></div>{% endif %}
         {% elif repair.snail_mail %}
           Snail mail
         {% else %}
