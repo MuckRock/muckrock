@@ -4,6 +4,7 @@ Tests for the FOIACommunication model
 
 # Django
 from django import test
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 # Standard Library
 import logging
@@ -278,3 +279,37 @@ class TestCommunicationClone(RunCommitHooksMixin, test.TestCase):
         assert not self.comm.files.all()[0].ffile
         other_foia = FOIARequestFactory()
         self.comm.clone([other_foia], self.user)
+
+
+class TestProcessAttachments(test.TestCase):
+    """Test turning uploaded email attachments into files"""
+
+    def attach(self, name, content, content_type):
+        comm = FOIACommunicationFactory()
+        upload = SimpleUploadedFile(name, content, content_type=content_type)
+        comm.process_attachments({"attachment-1": upload})
+        foia_file = comm.files.get()
+        self.addCleanup(foia_file.ffile.delete, save=False)
+        return foia_file
+
+    def test_unnamed_attachment_gets_extension_from_its_type(self):
+        foia_file = self.attach("attachment-1", b"%PDF-1.7 body", "application/pdf")
+        assert foia_file.name() == "attachment-1.pdf"
+        assert foia_file.is_doccloud()
+
+    def test_untyped_pdf_is_recognised_from_its_contents(self):
+        foia_file = self.attach(
+            "attachment-1", b"%PDF-1.7 body", "application/octet-stream"
+        )
+        assert foia_file.name() == "attachment-1.pdf"
+        assert foia_file.ffile.read() == b"%PDF-1.7 body"
+
+    def test_unknown_untyped_attachment_keeps_its_name(self):
+        foia_file = self.attach(
+            "attachment-1", b"PK zip body", "application/octet-stream"
+        )
+        assert foia_file.name() == "attachment-1"
+
+    def test_named_attachment_keeps_its_extension(self):
+        foia_file = self.attach("report.xlsx", b"%PDF-1.7 body", "application/pdf")
+        assert foia_file.name() == "report.xlsx"
