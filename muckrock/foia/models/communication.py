@@ -325,7 +325,21 @@ class FOIACommunication(models.Model):
                 file_.content_type == t or file_.name.endswith(s)
                 for t, s in ignore_types
             ):
-                self.attach_file(file_=file_)
+                self.attach_file(file_=file_, name=self._attachment_name(file_))
+
+    @staticmethod
+    def _attachment_name(file_):
+        """The file's name, with an extension guessed from its type if it has none"""
+        # Some agency attachments arrive named only "attachment-1"; without an
+        # extension they never reach DocumentCloud, so their text is never read.
+        if os.path.splitext(file_.name)[1]:
+            return file_.name
+        content_type = (file_.content_type or "").split(";")[0].strip()
+        extension = mimetypes.guess_extension(content_type) if content_type else None
+        if extension in (None, ".bin"):
+            # saving the file rewinds it, so reading the header here is safe
+            extension = ".pdf" if file_.read(5) == b"%PDF-" else None
+        return file_.name + extension if extension else file_.name
 
     def create_agency_notifications(self):
         """Create the notifications for when an agency creates a new comm"""
