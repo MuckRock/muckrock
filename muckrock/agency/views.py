@@ -539,7 +539,7 @@ class MassImportAgency(PermissionRequiredMixin, FormView):
         """Return the import results via HTML"""
         reader = CSVReader(codecs.iterdecode(self.request.FILES["csv"], "utf8"))
         importer = Importer(reader)
-        mode = form.cleaned.data["match_or_import"]
+        mode = form.cleaned_data["match_or_import"]
         if mode == "match":
             context = {"data": importer.match(), "match": True}
         elif mode == "import":
