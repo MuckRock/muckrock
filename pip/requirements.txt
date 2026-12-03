@@ -151,11 +151,11 @@ django-hosts==7.0.0
     # via -r pip/requirements.in
 django-ipware==2.1.0
     # via -r pip/requirements.in
-django-localflavor==3.1
+django-localflavor==5.1
     # via -r pip/requirements.in
 django-mathfilters==0.4.0
     # via -r pip/requirements.in
-django-phonenumber-field==6.0.0
+django-phonenumber-field==9.0.0
     # via -r pip/requirements.in
 django-premailer==0.2.0
     # via -r pip/requirements.in
@@ -299,7 +299,7 @@ pdfrw==0.4
     # via -r pip/requirements.in
 pexpect==4.6.0
     # via ipython
-phonenumberslite==8.8.2
+phonenumberslite==9.0.44
     # via -r pip/requirements.in
 pickleshare==0.7.5
     # via ipython
@@ -375,7 +375,7 @@ python-redis-lock[django]==3.7.0
     # via -r pip/requirements.in
 python-squarelet==0.3.0
     # via python-documentcloud
-python-stdnum==1.13
+python-stdnum==2.2
     # via django-localflavor
 python3-openid==3.2.0
     # via social-auth-core

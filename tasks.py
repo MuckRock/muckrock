@@ -168,6 +168,11 @@ def runserver(c):
 
 
 @task
+def refresh(c):
+    c.run("docker exec squarelet-squarelet_nginx-1 nginx -s reload")
+
+
+@task
 def celeryworker(c):
     """Run a celery worker"""
     c.run(
