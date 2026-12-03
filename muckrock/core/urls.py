@@ -208,9 +208,6 @@ urlpatterns = [
         name="news-sitemap",
     ),
     re_path(r"^__debug__/", include(debug_toolbar.urls)),
-    re_path(
-        r"^donate/thanks/$", views.DonationThanksView.as_view(), name="donate-thanks"
-    ),
     re_path(r"^landing/$", views.LandingView.as_view(), name="landing"),
     re_path(r"^hijack/", include("hijack.urls")),
     path("opensearch/opensearch.xml", views.opensearch, name="opensearch"),

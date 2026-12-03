@@ -778,6 +778,10 @@ CONSTANCE_SUPERUSER_ONLY = False
 CONSTANCE_CONFIG = OrderedDict(
     [
         ("GIVEBUTTER_CAMPAIGN_ID", ("g6R32g", "GiveButter Campaign ID")),
+        (
+            "GIVEBUTTER_URL",
+            ("https://www.givebutter.org/muckrock/", "GiveButter donation page URL"),
+        ),
         ("ENABLE_FOLLOWUP", (True, "Enable automated followups")),
         (
             "ENABLE_WEEKEND_FOLLOWUP",
@@ -874,7 +878,7 @@ CONSTANCE_CONFIG = OrderedDict(
     ]
 )
 CONSTANCE_CONFIG_FIELDSETS = {
-    "General Options": ("GIVEBUTTER_CAMPAIGN_ID",),
+    "General Options": ("GIVEBUTTER_CAMPAIGN_ID", "GIVEBUTTER_URL"),
     "FOIA Options": (
         "ENABLE_FOLLOWUP",
         "ENABLE_WEEKEND_FOLLOWUP",
