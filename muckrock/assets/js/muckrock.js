@@ -37,7 +37,6 @@ import './crowdsource';
 import './currencyField';
 import './dropdown';
 import './editor';
-import './exemptionBrowser/app';
 import './foiaRequest';
 import './foiaCreate';
 import './jurisdiction';
@@ -49,6 +48,12 @@ import './stripe';
 import './tabs';
 import './task';
 import { initMessages } from './messages';
+
+// React and Redux are only needed by the exemption browser, so other pages
+// skip downloading them.
+if (document.getElementById('exemptionBrowser')) {
+  import('./exemptionBrowser/app');
+}
 
 /* Bind plugins and event handlers to frontend elements. */
 

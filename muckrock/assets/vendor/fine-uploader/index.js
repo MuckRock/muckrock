@@ -522,11 +522,7 @@
             return form;
         };
         qq.parseJson = function(json) {
-            if (window.JSON && qq.isFunction(JSON.parse)) {
-                return JSON.parse(json);
-            } else {
-                return eval("(" + json + ")");
-            }
+            return JSON.parse(json);
         };
         qq.getExtension = function(filename) {
             var extIdx = filename.lastIndexOf(".") + 1;

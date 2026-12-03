@@ -101,6 +101,7 @@
           <dd>{{ other_address_count }} other address{{ other_address_count|pluralize:"es" }} (<a href="{% url 'admin:agency_agency_change' agency.pk %}">view in Admin</a>)</dd>
         {% endif %}
       </dl>
+
     </div>
 
     {# The scorecard: how much work is left to be done #}
@@ -151,6 +152,42 @@
         </p>
       {% endif %}
     </section>
+  </section>
+
+  {# Its own action, ahead of the resend it usually comes before #}
+  <section class="review-agency-primary{% if primary_broken %} review-agency-primary--broken{% endif %}" id="change-contact" aria-labelledby="change-contact-heading">
+    <h2 id="change-contact-heading">Primary contact</h2>
+    <p>
+      New requests go to
+      {% for agency_email in primary_emails %}
+        <code>{{ agency_email.email.email }}</code>{% if agency_email.email.status == "error" %} <span class="red badge" title="{{ agency_email.error_summary }}">Error</span>{% endif %}{% if not forloop.last %}, {% endif %}
+      {% empty %}
+        snail mail or fax: there is no primary email.
+      {% endfor %}
+    </p>
+    {% if primary_broken %}
+      <p class="review-agency-primary__warning">
+        <strong>The primary email is broken.</strong> Change it here so new
+        requests stop going to it, then resend the stuck requests below.
+      </p>
+    {% else %}
+      <p class="review-agency-primary__hint">
+        Changing the primary contact moves no requests and sends nothing;
+        resend them below.
+      </p>
+    {% endif %}
+    <div
+      id="review-agency-contact-app"
+      data-action="{{ request.get_full_path }}"
+      data-email-search-url="{% url 'email-autocomplete' %}"
+    ></div>
+    <noscript>
+      <form method="POST" action="">
+        {% csrf_token %}
+        {{ contact_form.as_p }}
+        <button type="submit" name="contact" value="true">Change contact</button>
+      </form>
+    </noscript>
   </section>
 
   <section class="review-agency-channels">

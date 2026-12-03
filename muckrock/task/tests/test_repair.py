@@ -185,41 +185,22 @@ class TestSingleChannelRepair(ChannelRepairMixin, RunCommitHooksMixin, TestCase)
             foia.refresh_from_db()
             assert foia.email == new_address
 
-    def test_update_agency_info_promotes_and_demotes(self, _mock_delay):
-        """The new address becomes primary and the old one stops being it"""
+    def test_moving_requests_leaves_the_primary_alone(self, _mock_delay):
+        """Resending is its own action; changing the contact is another"""
         address, foias, _task = self.make_channel("old@agency.gov", blocked=1)
         self.post(
             new_email="new@agency.gov",
+            channel_pks=str(address.pk),
             foia_pks=str(foias[0].pk),
             update_agency_info="on",
         )
-        new_address = EmailAddress.objects.get(email="new@agency.gov")
         primary = self.agency.agencyemail_set.filter(
             request_type="primary", email_type="to"
         )
-        assert [link.email for link in primary] == [new_address]
-        old_link = self.agency.agencyemail_set.get(email=address)
-        assert old_link.request_type == "none"
-
-    def test_update_agency_info_promotes_an_existing_link(self, _mock_delay):
-        """An address already on file is promoted, not linked a second time"""
-        address, foias, _task = self.make_channel("old@agency.gov", blocked=1)
-        existing = EmailAddressFactory(email="new@agency.gov")
-        AgencyEmailFactory(
-            agency=self.agency, email=existing, request_type="none", email_type="none"
-        )
-        self.post(
-            new_email="new@agency.gov",
-            foia_pks=str(foias[0].pk),
-            update_agency_info="on",
-        )
-        links = self.agency.agencyemail_set.filter(email=existing)
-        assert links.count() == 1
-        assert (links.get().request_type, links.get().email_type) == (
-            "primary",
-            "to",
-        )
-        assert self.agency.agencyemail_set.get(email=address).request_type == "none"
+        assert [link.email for link in primary] == [address]
+        assert not self.agency.agencyemail_set.filter(
+            email__email="new@agency.gov"
+        ).exists()
 
     def test_update_agency_info_promotes_an_existing_fax(self, _mock_delay):
         """Faxes follow the same rule as email"""

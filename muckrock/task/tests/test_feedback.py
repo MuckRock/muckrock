@@ -152,18 +152,17 @@ class RepairMessageTests(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
         assert "Rerouted 2 requests on 1 channel (old@agency.gov)" in message
         assert "to new@agency.gov" in message
 
-    def test_reports_followup_and_contact_update(self, _mock_delay):
+    def test_reports_followup(self, _mock_delay):
         address, foias, _task = self.make_channel("old@agency.gov", blocked=2)
         response = self.post(
             new_email="new@agency.gov",
             channel_pks=str(address.pk),
             foia_pks=",".join(str(f.pk) for f in foias),
-            update_agency_info="on",
             reply="Please confirm",
             resolve="on",
         )
         message = self.message(response)
-        assert "Agency contact updated." in message
+        assert "Agency contact updated." not in message
         assert "Follow-up queued for 2 requests." in message
 
     def test_says_when_no_followup_is_sent(self, _mock_delay):
