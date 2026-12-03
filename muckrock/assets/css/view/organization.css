@@ -66,9 +66,6 @@
     form {
         display: inline-block;
     }
-    .progress {
-        margin-bottom: 0;
-    }
 }
 
 .organization.detail .tab-sections {

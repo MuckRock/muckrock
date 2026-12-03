@@ -14,16 +14,7 @@
       {% if is_member or is_staff %}
         <div class="status">
           <p class="active badge">{{ organization.entitlement }}</p>
-          <div class="available requests">
-            <dfn>Monthly Requests</dfn>
-            <div>
-              <div class="progress"><span class="meter" style="width: {{ request_progress }}%"></span></div>
-              <p>{{ organization.monthly_requests }}/{{ organization.requests_per_month }}</p>
-            </div>
-            <p>Request count will refresh on {{ organization.date_update|date }}.</p>
-            <dfn>Requests Remaining</dfn>
-            <p>{{ organization.number_requests }}</p>
-          </div>
+          {% include "lib/pattern/request_usage.html" with organization=organization refresh=organization.date_update only %}
         </div>
         <div class="actions">
           <a href="{% url "org-squarelet" organization.slug %}" class="blue button">Update</a>

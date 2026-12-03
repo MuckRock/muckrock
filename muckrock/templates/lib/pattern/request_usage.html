@@ -1,0 +1,45 @@
+{% load humanize %}
+{% comment %}
+An organization's request balance, split into its monthly allowance (with how
+much is spent) and the purchased requests that never expire.
+---
+* 'organization' (required): the organization to show
+* 'refresh' (optional): the date the monthly allowance renews
+{% endcomment %}
+{% with allowance=organization.requests_per_month used=organization.monthly_requests_used purchased=organization.number_requests subject=organization.individual|yesno:"You have,This organization has" pronoun=organization.individual|yesno:"your,its" %}
+  <div class="request-usage">
+    {% if allowance %}
+      <div class="request-usage-title">
+        <dfn>Monthly requests</dfn>
+        <span class="request-usage-count">{{ used|intcomma }} / {{ allowance|intcomma }} used</span>
+      </div>
+      {# widthratio yields a string, so |add:0 makes it a number to compare #}
+      {% widthratio used allowance 100 as percent_used %}
+      <div
+        class="progress{% if used >= allowance %} danger{% elif percent_used|add:0 >= 90 %} caution{% endif %}"
+        role="progressbar"
+        aria-label="Monthly requests used"
+        aria-valuemin="0"
+        aria-valuemax="{{ allowance }}"
+        aria-valuenow="{{ used }}"
+      ><span class="meter" style="width: {{ percent_used }}%"></span></div>
+      {% if refresh %}
+        <p class="help-text">Request count will refresh on {{ refresh|date }}.</p>
+      {% endif %}
+    {% else %}
+      <dfn>Requests</dfn>
+    {% endif %}
+    <p class="help-text">
+      {% if allowance and used >= allowance %}
+        {{ subject }} used all of {{ pronoun }} monthly requests.
+      {% endif %}
+      {% if purchased == 1 %}
+        {{ subject }} <strong>1 request</strong> that never expires.
+      {% elif purchased %}
+        {{ subject }} <strong>{{ purchased|intcomma }} requests</strong> that never expire.
+      {% elif not allowance %}
+        {{ subject }} no requests remaining.
+      {% endif %}
+    </p>
+  </div>
+{% endwith %}
