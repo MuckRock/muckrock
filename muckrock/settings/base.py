@@ -123,7 +123,6 @@ STATIC_URL = (
     else f"https://{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com/"
 )
 AWS_QUERYSTRING_AUTH = False
-AWS_S3_SECURE_URLS = True
 AWS_HEADERS = {
     "Expires": "Thu, 31 Dec 2099 20:00:00 GMT",
     "Cache-Control": "max-age=94608000",
@@ -709,7 +708,7 @@ if ENV == "staging" and HEROKU_APP_NAME:
 # Limit CORS support to just API endpoints
 CORS_URLS_REGEX = r"^/api(_v\d)?/.*$"
 # Limit CORS origin to just FOIA machine
-CORS_ORIGIN_REGEX_WHITELIST = (r"^(https?://)?(\w+\.)?foiamachine\.org(:\d+)?$",)
+CORS_ALLOWED_ORIGIN_REGEXES = (r"^(https?://)?(\w+\.)?foiamachine\.org(:\d+)?$",)
 CORS_ALLOW_CREDENTIALS = True
 
 # Django Filter settings

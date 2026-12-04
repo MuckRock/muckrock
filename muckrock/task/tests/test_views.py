@@ -23,7 +23,11 @@ from muckrock.core.test_utils import (
 )
 from muckrock.core.views import MRFilterListView
 from muckrock.foia.codes import CODES
-from muckrock.foia.factories import FOIAComposerFactory, FOIARequestFactory
+from muckrock.foia.factories import (
+    FOIAComposerFactory,
+    FOIAFileFactory,
+    FOIARequestFactory,
+)
 from muckrock.task.factories import (
     FlaggedTaskFactory,
     NewAgencyTaskFactory,
@@ -327,6 +331,16 @@ class SnailMailTaskViewTests(TestCase):
             reverse("snail-mail-task", kwargs={"pk": self.task.pk})
         )
         assert response.status_code == 200
+
+    def test_get_single_with_file_missing_from_storage(self):
+        """A file missing from storage doesn't break the task page"""
+        foia_file = FOIAFileFactory(comm=self.task.communication)
+        foia_file.ffile.storage.delete(foia_file.ffile.name)
+        response = self.client.get(
+            reverse("snail-mail-task", kwargs={"pk": self.task.pk})
+        )
+        assert response.status_code == 200
+        assert foia_file.title in response.content.decode()
 
     def test_post_set_status(self):
         """Should update the status of the task's communication and associated
