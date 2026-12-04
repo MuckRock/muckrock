@@ -20,7 +20,6 @@ import urllib
 
 # Third Party
 import boto3
-import botocore.exceptions
 
 # MuckRock
 from muckrock.foia.models import (
@@ -147,13 +146,9 @@ def _session(request, model):
                     "s3Bucket": settings.AWS_MEDIA_BUCKET_NAME,
                 }
             )
-        except botocore.exceptions.ClientError as error:
-            if error.response["Error"]["Code"] == "404":
-                # Somehow this file upload didn't succeed,
-                # so we want to delete the DB reference.
-                attm.delete()
-            else:
-                raise error
+        except FileNotFoundError:
+            # The upload never reached storage, so the row points at nothing.
+            attm.delete()
 
     return JsonResponse(data, safe=False)
 

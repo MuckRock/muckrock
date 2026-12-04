@@ -17,6 +17,7 @@ annotated-types==0.7.0
 asgiref==3.11.1
     # via
     #   django
+    #   django-cors-headers
     #   scout-apm
 asttokens==3.0.0
     # via stack-data
@@ -108,6 +109,7 @@ django==5.2.19
     #   django-extensions
     #   django-filter
     #   django-hijack
+    #   django-ipware
     #   django-localflavor
     #   django-phonenumber-field
     #   django-redis
@@ -135,13 +137,13 @@ django-celery-email==3.0.0
     # via -r pip/requirements.in
 django-constance==4.3.4
     # via -r pip/requirements.in
-django-cors-headers==3.4.0
+django-cors-headers==4.9.0
     # via -r pip/requirements.in
 django-debug-toolbar==6.2.0
     # via -r pip/requirements.in
 django-email-bandit==1.2.0
     # via -r pip/requirements.in
-django-extensions==3.1.5
+django-extensions==4.1
     # via -r pip/requirements.in
 django-filter==25.2
     # via -r pip/requirements.in
@@ -149,7 +151,7 @@ django-hijack==2.3.0
     # via -r pip/requirements.in
 django-hosts==7.0.0
     # via -r pip/requirements.in
-django-ipware==2.1.0
+django-ipware==9.0.1
     # via -r pip/requirements.in
 django-localflavor==3.1
     # via -r pip/requirements.in
@@ -169,7 +171,7 @@ django-sesame==3.2.3
     # via -r pip/requirements.in
 django-simple-history==3.10.1
     # via -r pip/requirements.in
-django-storages==1.12.3
+django-storages==1.14.6
     # via -r pip/requirements.in
 django-taggit==6.1.0
     # via -r pip/requirements.in
@@ -371,6 +373,8 @@ python-dateutil==2.9.0
     #   zenpy
 python-documentcloud==4.8.1
     # via -r pip/requirements.in
+python-ipware==5.0.1
+    # via django-ipware
 python-redis-lock[django]==3.7.0
     # via -r pip/requirements.in
 python-squarelet==0.3.0
@@ -431,7 +435,7 @@ rpds-py==0.18.0
     #   referencing
 rsa==4.7
     # via google-auth
-rules==2.2
+rules==3.5
     # via -r pip/requirements.in
 s3transfer==0.16.0
     # via boto3

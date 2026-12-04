@@ -255,12 +255,10 @@ class SnailMailTaskNode(TaskNode):
         ]
 
         def get_file_size(file_):
-            """We will sometimes get an AttributeError when checking file sizes on S3
-            This may be able to be changed when upgrading to the latest django-storages
-            """
+            """The file's size, or None if S3 can't report it"""
             try:
                 return file_.size
-            except (AttributeError, ClientError):
+            except (AttributeError, ClientError, FileNotFoundError):
                 return None
 
         files = list(self.task.communication.files.all())
