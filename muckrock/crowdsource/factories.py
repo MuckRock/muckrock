@@ -60,6 +60,9 @@ class CrowdsourceTextFieldFactory(CrowdsourceFieldFactory):
 class CrowdsourceChoiceFieldFactory(CrowdsourceFieldFactory):
     """An abstract base class factory for fields with choices"""
 
+    class Meta:
+        skip_postgeneration_save = True
+
     choice0 = factory.RelatedFactory(
         "muckrock.crowdsource.factories.CrowdsourceChoiceFactory", "field", order=1
     )

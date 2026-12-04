@@ -23,6 +23,7 @@ class FederalJurisdictionFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = Jurisdiction
+        skip_postgeneration_save = True
         django_get_or_create = ("name", "level")
 
     name = "United States of America"
@@ -39,6 +40,7 @@ class StateJurisdictionFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = Jurisdiction
+        skip_postgeneration_save = True
         django_get_or_create = ("name", "level")
 
     name = "Massachusetts"

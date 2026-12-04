@@ -75,11 +75,12 @@ def coverage(c, settings="test", reuse="0", codeship=False):
     """Run the tests and generate a coverage report"""
     if codeship:
         settings = "codeship"
+    create_switch = "" if reuse == "1" else "--create-db"
     cmds = [
         "coverage erase",
         'coverage run --branch --source muckrock --omit="*/migrations/*" '
-        f"manage.py test --settings=muckrock.settings.{settings}",
-        # "coverage html -i",
+        f"-m pytest {create_switch} --ds=muckrock.settings.{settings} muckrock",
+        "coverage html -i",
     ]
     if codeship:
         for cmd in cmds:
@@ -87,7 +88,7 @@ def coverage(c, settings="test", reuse="0", codeship=False):
     else:
         sh_cmd = " && ".join(cmds)
         cmd = DOCKER_COMPOSE_RUN_OPT_USER.format(
-            opt="-e REUSE_DB={reuse}".format(reuse=reuse),
+            opt="",
             service="muckrock_django",
             cmd=f"sh -c '{sh_cmd}'",
         )
