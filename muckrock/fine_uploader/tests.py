@@ -96,6 +96,23 @@ class TestFineUploaderSessionView(TestCase):
             assert attm_datum["size"] == attm.ffile.size
             assert attm_datum["s3Key"] == attm.ffile.name
 
+    def test_session_drops_attachment_missing_from_storage(self):
+        """An attachment whose upload never reached storage is deleted"""
+        foia = FOIARequestFactory()
+        kept = OutboundRequestAttachmentFactory(foia=foia, user=foia.user, sent=False)
+        missing = OutboundRequestAttachmentFactory(
+            foia=foia, user=foia.user, sent=False
+        )
+        missing.ffile.storage.delete(missing.ffile.name)
+        request = RequestFactory().get(
+            reverse("fine-uploader-session-request"), {"id": foia.pk}
+        )
+        request.user = foia.user
+        response = views.session_request(request)
+        assert response.status_code == 200
+        assert [a["uuid"] for a in json.loads(response.content)] == [kept.pk]
+        assert not OutboundRequestAttachment.objects.filter(pk=missing.pk).exists()
+
     def test_session_bad_comm(self):
         """Test a post to the session view with a non-existent foia"""
         request_factory = RequestFactory()

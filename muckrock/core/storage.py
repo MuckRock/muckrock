@@ -7,12 +7,12 @@ from django.conf import settings
 from django.contrib.staticfiles.storage import StaticFilesStorage
 
 # Third Party
-from storages.backends.s3boto3 import S3Boto3Storage
+from storages.backends.s3 import S3Storage
 
 # pylint: disable=abstract-method
 
 
-class CachedS3Boto3Storage(S3Boto3Storage):
+class CachedS3Boto3Storage(S3Storage):
     """
     S3 storage backend for static files that also saves files locally.
     Files inherit the bucket's public access policy rather than setting per-object ACLs.
@@ -34,7 +34,7 @@ class CachedS3Boto3Storage(S3Boto3Storage):
         return name
 
 
-class MediaRootS3BotoStorage(S3Boto3Storage):
+class MediaRootS3BotoStorage(S3Storage):
     """
     S3 storage backend for user-uploaded media files.
     (It may or may not use the same bucket as static files.)
