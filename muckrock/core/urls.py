@@ -208,7 +208,7 @@ urlpatterns = [
     ),
     re_path(r"^__debug__/", include(debug_toolbar.urls)),
     re_path(r"^landing/$", views.LandingView.as_view(), name="landing"),
-    re_path(r"^hijack/", include("hijack.urls")),
+    path("hijack/", include("hijack.urls")),
     path("opensearch/opensearch.xml", views.opensearch, name="opensearch"),
     re_path(
         r"^election/$",

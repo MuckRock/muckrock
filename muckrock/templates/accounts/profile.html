@@ -2,6 +2,7 @@
 {% load account_tags %}
 {% load tags %}
 {% load static %}
+{% load hijack %}
 
 {% block title %}
   {{user_obj.profile.full_name}} ({{ user_obj.username }}) &bull; MuckRock
@@ -120,9 +121,10 @@
           <a target="_blank" rel="noopener noreferrer" class="blue button" href="{{ user_obj.profile.squarelet_url }}">View account</a>
         </div>
       {% endif %}
-      {% if request.user.is_staff and not user_obj.is_superuser %}
-        <form method="post" action="/hijack/{{user_obj.pk}}/">
+      {% if request.user|can_hijack:user_obj %}
+        <form method="post" action="{% url 'hijack:acquire' %}">
           {% csrf_token %}
+          <input type="hidden" name="user_pk" value="{{ user_obj.pk }}">
           <button type="submit" class="red button">Hijack {{user_obj.username}}</button>
         </form>
       {% endif %}
