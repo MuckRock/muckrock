@@ -21,15 +21,6 @@ since we break it into two pieces.
     box-shadow: 0px 2px 8px rgba(0, 0, 0, .25);
   }
 }
-.global-header.global-header-hijacked {
-  & + * {
-    /* The top margin accounts for the fixed top navigation. */
-    margin-top: 5.375em !important;
-  }
-  @media(min-width: 27em) {
-    top: 43px;
-  }
-}
 @media(max-width:27em) {
   .website-footer {
     /* The bottom is added when we have a fixed bottom navigation. */

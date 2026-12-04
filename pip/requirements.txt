@@ -147,7 +147,7 @@ django-extensions==4.1
     # via -r pip/requirements.in
 django-filter==25.2
     # via -r pip/requirements.in
-django-hijack==2.3.0
+django-hijack==3.7.9
     # via -r pip/requirements.in
 django-hosts==7.0.0
     # via -r pip/requirements.in

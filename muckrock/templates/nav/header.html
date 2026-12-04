@@ -2,10 +2,9 @@
 {% load static %}
 {% load sorl_thumbnail %}
 {% load thumbnail %}
-{% load hijack_tags %}
 {% load tags %}
 
-<header class="global-header {% if request|is_hijacked %}global-header-hijacked{% endif %}">
+<header class="global-header">
   {% include 'lib/pattern/banner.html' %}
   <nav class="global-navigation space-between mb0" id="nav">
     <div class="nav-section align-center mb0" id="site-nav">

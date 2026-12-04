@@ -9326,16 +9326,6 @@ div.place-map:after {
   }
 }
 
-.global-header.global-header-hijacked + * {
-  margin-top: 5.375em !important;
-}
-
-@media (width >= 27em) {
-  .global-header.global-header-hijacked {
-    top: 43px;
-  }
-}
-
 @media (width <= 27em) {
   .website-footer {
     margin-bottom: 42px !important;

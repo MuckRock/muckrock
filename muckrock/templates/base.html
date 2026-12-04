@@ -1,6 +1,5 @@
 {% load static %}
 {% load django_vite %}
-{% load hijack_tags %}
 <!doctype html>
 
 <html lang="en-US">
@@ -23,7 +22,6 @@
     <link rel="icon"                href="{% static 'icons/icon-192.png' %}" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon"    href="{% static 'icons/apple-touch-icon.png' %}" sizes="180x180" />
     <link rel="mask-icon"           href="{% static 'icons/favicon.svg' %}" color="#367AF0" />
-    <link rel="stylesheet" type="text/css" href="{% static 'hijack/hijack-styles.css' %}" />
     <link href="{% static 'vendor/select2/dist/css/select2.css' %}" type="text/css" media="screen" rel="stylesheet" />
     <link href="{% static 'admin/css/autocomplete.css' %}" type="text/css" media="screen" rel="stylesheet" />
     <link href="{% static 'autocomplete_light/select2.css' %}" type="text/css" media="screen" rel="stylesheet" />
@@ -138,7 +136,6 @@ MIXPANEL_CUSTOM_LIB_URL:"file:"===c.location.protocol&&"//cdn4.mxpnl.com/libs/mi
 
   </head>
   <body>
-    {% hijack_notification %}
     {% block body %}
       <div class="container {{ extra_container_classes }}">
         <div id="modal-overlay"></div>
