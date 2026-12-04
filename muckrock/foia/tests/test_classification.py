@@ -62,7 +62,8 @@ class TestFOIAClassify(TestCase):
         comm = FOIACommunicationFactory(
             foia__status="partial", communication="Here are the rest of the records"
         )
-        FOIAFileFactory(comm=comm)
+        # A DocumentCloud extension would make the task wait for an upload.
+        FOIAFileFactory(comm=comm, ffile__filename="records.txt")
         task = ResponseTaskFactory(communication=comm)
         classify_status.apply(args=(task.pk,), throw=True)
         task.refresh_from_db()
