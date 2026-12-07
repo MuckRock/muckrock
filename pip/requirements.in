@@ -4,7 +4,7 @@ baml-py # For using gloo to use ChatGPT
 beautifulsoup4 # used for parsing html
 boto3 # Used to access AWS
 celery[redis] # Used to run async tasks
-chardet # Detect character encodings for user uploaded text files
+chardet<6 # Detect character encodings for user uploaded text files; 7.x misreads short Windows-1252 text
 cryptography==50.0.0 # Used by token handling libraries
 daily-active-users # Log daily active users
 django-activity-stream # Used for notifications
@@ -21,9 +21,9 @@ django-hijack # Allows admins to log in to other user accounts
 django-hosts # Used for multi-domain routing
 django-ipware # Used to get user's IP address
 django-localflavor # Used for phone numbers and state list
-django-mathfilters # Mathematical template filters
 django-phonenumber-field # for storing phone numbers in the database
 django-premailer # Styles HTML emails
+django-redis # Redis cache backend and locks
 django-reversion # Version history for models
 django-robots # Manage robots.txt file
 django-sesame # Login links
@@ -57,7 +57,6 @@ pydantic # for gloo
 pymdown-extensions # Adds more helpful Markdown extensions
 pypdf # Used to manipulate PDFs
 python-documentcloud # for uploading to documentcloud
-python-redis-lock[django] # use a redis cache with a locking mechanism
 redis # Redis integration - for use with celery
 reportlab # Used for adding text to PDFs for form filling in
 requests # HTTP for humans

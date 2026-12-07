@@ -265,7 +265,6 @@ INSTALLED_APPS = (
     "sorl.thumbnail",
     "gunicorn",
     "localflavor",
-    "mathfilters",
     "rest_framework",
     "rest_framework.authtoken",
     "reversion",
@@ -592,7 +591,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.AutoField"
 CACHES = {
     "default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
     "lock": {
-        "BACKEND": "redis_lock.django_cache.RedisCache",
+        "BACKEND": "django_redis.cache.RedisCache",
         "LOCATION": REDIS_URL,
         "OPTIONS": {"CLIENT_CLASS": "django_redis.client.DefaultClient"},
     },

@@ -1,6 +1,5 @@
 {% extends 'base_list.html' %}
 {% load tags %}
-{% load mathfilters %}
 {% block title %}MuckRock &bull; Search{% endblock %}
 {% block list-type %}search{% endblock %}
 
@@ -57,7 +56,7 @@
             {% endfor %}
         </tbody>
     </table>
-    {% if object_list|length > per_page|div:2 %}{% include 'lib/component/pagination.html' %}{% endif %}
+    {% with count=object_list|length %}{% if count|add:count > per_page %}{% include 'lib/component/pagination.html' %}{% endif %}{% endwith %}
     {% else %}
     <p class="list-empty">No Results</p>
     {% endif %}

@@ -231,7 +231,8 @@ def get_squarelet_access_token():
     # if not in cache, lock, acquire token, put in cache
     access_token = lock_cache.get("squarelet_access_token")
     if access_token is None:
-        with lock_cache.lock("squarelt_access_token"):
+        # The timeout frees the lock if its holder dies before releasing it.
+        with lock_cache.lock("squarelt_access_token", timeout=30):
             access_token = lock_cache.get("squarelet_access_token")
             if access_token is None:
                 token_url = "{}/openid/token".format(settings.SQUARELET_URL)

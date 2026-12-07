@@ -58,7 +58,7 @@ certifi==2026.10.19
     #   sentry-sdk
 cffi==2.1.1
     # via cryptography
-chardet==3.0.3
+chardet==5.2.0
     # via
     #   -r pip/requirements.in
     #   reportlab
@@ -155,14 +155,12 @@ django-ipware==9.0.1
     # via -r pip/requirements.in
 django-localflavor==3.1
     # via -r pip/requirements.in
-django-mathfilters==0.4.0
-    # via -r pip/requirements.in
 django-phonenumber-field==6.0.0
     # via -r pip/requirements.in
 django-premailer==0.2.0
     # via -r pip/requirements.in
 django-redis==7.0.0
-    # via python-redis-lock
+    # via -r pip/requirements.in
 django-reversion==6.1.0
     # via -r pip/requirements.in
 django-robots==6.1
@@ -190,7 +188,7 @@ drf-spectacular==0.27.2
     # via -r pip/requirements.in
 easy-thumbnails==2.10.1
     # via -r pip/requirements.in
-emoji==0.6.0
+emoji==2.16.0
     # via -r pip/requirements.in
 executing==2.2.0
     # via stack-data
@@ -204,7 +202,7 @@ frozenlist==1.4.0
     # via
     #   aiohttp
     #   aiosignal
-furl==1.0.1
+furl==2.1.4
     # via -r pip/requirements.in
 future==0.18.3
     # via python-documentcloud
@@ -375,8 +373,6 @@ python-documentcloud==4.8.1
     # via -r pip/requirements.in
 python-ipware==5.0.1
     # via django-ipware
-python-redis-lock[django]==3.7.0
-    # via -r pip/requirements.in
 python-squarelet==0.3.0
     # via python-documentcloud
 python-stdnum==1.13
@@ -401,7 +397,6 @@ redis==6.4.0
     #   -r pip/requirements.in
     #   django-redis
     #   kombu
-    #   python-redis-lock
 referencing==0.34.0
     # via
     #   jsonschema
