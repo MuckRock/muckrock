@@ -176,6 +176,25 @@ class TestCrowdsourceFormView(TestCase):
         response = self.view(request, slug=crowdsource.slug, idx=crowdsource.pk)
         assert response.status_code == 200
 
+    def test_anonymous_users_behind_a_proxy_are_told_apart(self):
+        """A bad X-Forwarded-For entry doesn't merge users into the router's IP"""
+        router = "10.0.0.1"
+        crowdsource = CrowdsourceFactory(status="open", user_limit=True)
+        CrowdsourceResponseFactory(
+            crowdsource=crowdsource, user=None, ip_address=router
+        )
+        url = reverse(
+            "crowdsource-assignment",
+            kwargs={"slug": crowdsource.slug, "idx": crowdsource.pk},
+        )
+        request = self.request_factory.get(
+            url, HTTP_X_FORWARDED_FOR=", 8.8.8.8", REMOTE_ADDR=router
+        )
+        request = mock_middleware(request)
+        request.user = AnonymousUser()
+        response = self.view(request, slug=crowdsource.slug, idx=crowdsource.pk)
+        assert response.status_code == 200
+
     def test_has_assignment_limit(self):
         """Test the has assignment method with a user limit"""
         # pylint: disable=protected-access

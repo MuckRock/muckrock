@@ -35,6 +35,10 @@ SITE_ROOT = os.path.realpath(os.path.dirname(os.path.dirname(__file__)))
 SESSION_COOKIE_HTTPONLY = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Heroku's router appends to whatever X-Forwarded-For the client sent. In strict
+# mode one empty or invalid entry makes ipware fall back to the router's address.
+IPWARE_STRICT = False
+
 SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 DEFAULT_FROM_EMAIL = os.environ.get("FROM_EMAIL", "info@muckrock.com")
