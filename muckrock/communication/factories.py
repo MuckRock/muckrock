@@ -60,6 +60,7 @@ class EmailCommunicationFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = EmailCommunication
+        skip_postgeneration_save = True
 
     communication = factory.SubFactory(
         "muckrock.foia.factories.FOIACommunicationFactory"

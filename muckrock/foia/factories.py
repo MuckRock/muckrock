@@ -31,6 +31,7 @@ class FOIAComposerFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = FOIAComposer
+        skip_postgeneration_save = True
 
     user = factory.SubFactory("muckrock.core.factories.UserFactory")
     organization = factory.SubFactory(
@@ -53,6 +54,7 @@ class FOIARequestFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = FOIARequest
+        skip_postgeneration_save = True
 
     title = factory.Sequence("FOIA Request {}".format)
     slug = factory.LazyAttribute(lambda obj: slugify(obj.title))
@@ -76,6 +78,7 @@ class FOIACommunicationFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = FOIACommunication
+        skip_postgeneration_save = True
 
     foia = factory.SubFactory(FOIARequestFactory)
     from_user = factory.SubFactory("muckrock.core.factories.UserFactory")

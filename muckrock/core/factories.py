@@ -36,7 +36,9 @@ class ProfileFactory(factory.django.DjangoModelFactory):
     user = factory.SubFactory(
         "muckrock.core.factories.UserFactory",
         profile=None,
-        uuid=factory.SelfAttribute("..uuid"),
+        # `uuid` is a post-generation hook on UserFactory, whose arguments are
+        # resolved one level deeper than attributes, so this reaches the profile.
+        uuid=factory.SelfAttribute("...uuid"),
     )
 
 
@@ -45,6 +47,7 @@ class UserFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = User
+        skip_postgeneration_save = True
 
     username = factory.Sequence(lambda n: "user_%d" % n)
     email = factory.Faker("email")
@@ -106,6 +109,7 @@ class AgencyFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = Agency
+        skip_postgeneration_save = True
 
     name = factory.Sequence(lambda n: "Agency %d" % n)
     slug = factory.LazyAttribute(lambda obj: slugify(obj.name))
@@ -220,6 +224,7 @@ class ArticleFactory(factory.django.DjangoModelFactory):
 
     class Meta:
         model = Article
+        skip_postgeneration_save = True
 
     title = factory.Sequence(lambda n: "Article %d" % n)
     slug = factory.LazyAttribute(lambda obj: slugify(obj.title))
