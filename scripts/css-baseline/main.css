@@ -1179,6 +1179,29 @@ br.nomb {
   display: block;
 }
 
+#djhj {
+  width: max-content;
+  max-width: 100vw;
+}
+
+#djhj .djhj-actions,
+#djhj .djhj-message {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+#djhj .djhj-notification {
+  color: #000000;
+  background-color: #ffe761;
+  background-image: linear-gradient(135deg, #0000000a 25%, #00000000 25% 50%, #0000000a 50% 75%, #00000000 75%, #00000000);
+  background-size: 50px 50px;
+  border: 2px solid #ae9e49;
+  gap: 0.5rem 1.5rem;
+  max-width: none;
+  padding: 0.75rem 1rem;
+}
+
 .ProseMirror-menu-dropdown-item,
 .ProseMirror-menu-submenu-label,
 .ProseMirror-menubar,

@@ -1,0 +1,37 @@
+/*
+django-hijack's "working on behalf of" notice, in the yellow of the banner it replaced.
+The ID outranks hijack.css, which the notice loads after this file.
+*/
+#djhj {
+  /* Positioned at left: 50%, so without a width it shrinks to half the viewport. */
+  width: max-content;
+  max-width: 100vw;
+}
+
+/* Our base styles add a bottom margin that throws off centring against the buttons. */
+#djhj .djhj-message,
+#djhj .djhj-actions {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+#djhj .djhj-notification {
+  max-width: none;
+  padding: 0.75rem 1rem;
+  gap: 0.5rem 1.5rem;
+  border: 2px solid #ae9e49;
+  background-color: #ffe761;
+  background-image: linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.04) 25%,
+    transparent 25%,
+    transparent 50%,
+    rgba(0, 0, 0, 0.04) 50%,
+    rgba(0, 0, 0, 0.04) 75%,
+    transparent 75%,
+    transparent
+  );
+  background-size: 50px 50px;
+  color: #000;
+}
