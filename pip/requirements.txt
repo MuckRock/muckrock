@@ -37,9 +37,7 @@ beautifulsoup4==4.13.4
 billiard==4.2.1
     # via celery
 boto3==1.42.65
-    # via
-    #   -r pip/requirements.in
-    #   smart-open
+    # via -r pip/requirements.in
 botocore==1.42.65
     # via
     #   boto3
@@ -79,7 +77,6 @@ click-repl==0.2.0
 cryptography==50.0.0
     # via
     #   -r pip/requirements.in
-    #   google-auth
     #   pyjwt
 cssselect==0.9.2
     # via premailer
@@ -206,27 +203,6 @@ furl==2.1.4
     # via -r pip/requirements.in
 future==0.18.3
     # via python-documentcloud
-google-api-core==2.30.0
-    # via
-    #   google-cloud-core
-    #   google-cloud-storage
-google-auth==2.48.0
-    # via
-    #   google-api-core
-    #   google-cloud-core
-    #   google-cloud-storage
-google-cloud-core==2.5.0
-    # via google-cloud-storage
-google-cloud-storage==3.9.0
-    # via smart-open
-google-crc32c==1.8.0
-    # via
-    #   google-cloud-storage
-    #   google-resumable-media
-google-resumable-media==2.8.0
-    # via google-cloud-storage
-googleapis-common-protos==1.72.0
-    # via google-api-core
 govqa @ git+https://github.com/MuckRock/govqa-py@84d08f5bfbb7a7ed163dc7a36951fdf9c3760183
     # via -r pip/requirements.in
 gunicorn==23.0.0
@@ -323,14 +299,8 @@ propcache==0.4.1
     # via
     #   aiohttp
     #   yarl
-proto-plus==1.27.1
-    # via google-api-core
 protobuf==6.33.5
-    # via
-    #   google-api-core
-    #   googleapis-common-protos
-    #   logzio-python-handler
-    #   proto-plus
+    # via logzio-python-handler
 psutil==5.7.2
     # via scout-apm
 psycopg2-binary==2.9.10
@@ -339,12 +309,6 @@ ptyprocess==0.6.0
     # via pexpect
 pure-eval==0.2.3
     # via stack-data
-pyasn1==0.6.5
-    # via
-    #   pyasn1-modules
-    #   rsa
-pyasn1-modules==0.4.1
-    # via google-auth
 pycparser==2.20
     # via cffi
 pydantic==2.11.10
@@ -409,15 +373,12 @@ requests[security]==2.33.1
     # via
     #   -r pip/requirements.in
     #   django-anymail
-    #   google-api-core
-    #   google-cloud-storage
     #   logzio-python-handler
     #   premailer
     #   python-documentcloud
     #   python-squarelet
     #   requests-oauthlib
     #   scrapelib
-    #   smart-open
     #   social-auth-core
     #   stripe
     #   tiktoken
@@ -428,8 +389,6 @@ rpds-py==0.18.0
     # via
     #   jsonschema
     #   referencing
-rsa==4.7
-    # via google-auth
 rules==3.5
     # via -r pip/requirements.in
 s3transfer==0.16.0
@@ -448,7 +407,7 @@ six==1.17.0
     #   orderedmultidict
     #   python-dateutil
     #   zenpy
-smart-open==1.10.0
+smart-open==10.0.3
     # via -r pip/requirements.in
 smartypants==1.8.6
     # via -r pip/requirements.in
@@ -519,6 +478,7 @@ wrapt==1.17.2
     # via
     #   deprecated
     #   scout-apm
+    #   smart-open
 yarl==1.25.1
     # via aiohttp
 zenpy==2.0.47

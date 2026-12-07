@@ -10,7 +10,7 @@ from django.template.defaultfilters import slugify
 import csv
 
 # Third Party
-from smart_open.smart_open_lib import smart_open
+import smart_open
 
 # MuckRock
 from muckrock.agency.models import (
@@ -52,7 +52,7 @@ def import_schools(file_name):
     """Import schools from spreadsheet"""
     s3_path = f"s3://{settings.AWS_MEDIA_BUCKET_NAME}/{file_name}"
     school_district = AgencyType.objects.get(name="School District")
-    with smart_open(s3_path) as tmp_file:
+    with smart_open.open(s3_path, "r") as tmp_file:
         reader = csv.reader(tmp_file)
         for row in reader:
             print("~~~")

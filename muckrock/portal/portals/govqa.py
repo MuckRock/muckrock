@@ -14,12 +14,12 @@ from datetime import timedelta
 # Third Party
 import dateutil
 import requests
+import smart_open
 from furl import furl
 from govqa.base import GovQA
-from smart_open.smart_open_lib import smart_open
 
 # MuckRock
-from muckrock.core.utils import parse_header
+from muckrock.core.utils import S3_PUBLIC_READ, parse_header
 from muckrock.foia.models.communication import FOIACommunication
 from muckrock.foia.models.file import get_path
 from muckrock.portal.portals.manual import ManualPortal
@@ -259,8 +259,8 @@ class GovQAPortal(ManualPortal):
                     return
                 path = get_path(file_name)
                 full_path = f"s3://{settings.AWS_MEDIA_BUCKET_NAME}/{path}"
-                with smart_open(
-                    full_path, "wb", s3_upload={"ACL": "public-read"}
+                with smart_open.open(
+                    full_path, "wb", transport_params=S3_PUBLIC_READ
                 ) as file:
                     for chunk in resp.iter_content(chunk_size=10 * 1024 * 1024):
                         file.write(chunk)

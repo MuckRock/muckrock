@@ -46,6 +46,14 @@ from muckrock.organization.stats_api.models import OrganizationStats
 
 logger = logging.getLogger(__name__)
 
+# smart_open transport params for an upload anyone can read; S3 takes the ACL
+# when the multipart upload starts.
+S3_PUBLIC_READ = {
+    "client_kwargs": {
+        "S3.Client.create_multipart_upload": {"ACL": "public-read"},
+    }
+}
+
 # From http://stackoverflow.com/questions/2687173/
 # django-how-can-i-get-a-block-from-a-template
 

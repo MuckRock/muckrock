@@ -14,11 +14,11 @@ import time
 
 # Third Party
 import requests
+import smart_open
 from botocore.exceptions import BotoCoreError, ClientError
-from smart_open.smart_open_lib import smart_open
 
 # MuckRock
-from muckrock.core.utils import parse_header
+from muckrock.core.utils import S3_PUBLIC_READ, parse_header
 from muckrock.foia.models.file import get_path
 
 logger = logging.getLogger(__name__)
@@ -44,7 +44,7 @@ def stream_to_s3(response, path, start, deadline):
     """Stream a response body to S3, aborting the upload if over the cap or deadline"""
     full_path = f"s3://{settings.AWS_MEDIA_BUCKET_NAME}/{path}"
     total = 0
-    with smart_open(full_path, "wb", s3_upload={"ACL": "public-read"}) as file_:
+    with smart_open.open(full_path, "wb", transport_params=S3_PUBLIC_READ) as file_:
         for chunk in response.iter_content(chunk_size=1024 * 1024):
             total += len(chunk)
             if total > settings.MAX_LINK_DOWNLOAD_SIZE:

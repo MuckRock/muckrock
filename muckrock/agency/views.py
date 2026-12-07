@@ -25,7 +25,7 @@ from string import capwords
 from time import time
 
 # Third Party
-from smart_open.smart_open_lib import smart_open
+import smart_open
 from thefuzz import fuzz, process
 
 # MuckRock
@@ -519,7 +519,7 @@ class MassImportAgency(PermissionRequiredMixin, FormView):
                 ).hexdigest(),
             )
         )
-        with smart_open(file_path, "wb") as file_:
+        with smart_open.open(file_path, "wb") as file_:
             for chunk in self.request.FILES["csv"].chunks():
                 file_.write(chunk)
 

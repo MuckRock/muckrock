@@ -7,7 +7,7 @@ from celery import shared_task
 import csv
 
 # Third Party
-from smart_open.smart_open_lib import smart_open
+import smart_open
 
 # MuckRock
 from muckrock.agency.importer import CSVReader, Importer
@@ -79,7 +79,7 @@ class MassImport(AsyncFileDownloadTask):
     def generate_file(self, out_file):
         """Do the import and generate the CSV file as output"""
         writer = csv.writer(out_file)
-        with smart_open(self.file_path, "r") as in_file:
+        with smart_open.open(self.file_path, "r") as in_file:
             reader = CSVReader(in_file)
             importer = Importer(reader)
 
