@@ -9,4 +9,6 @@ def can_hijack(*, hijacker, hijacked):
         return False
     if hijacker.is_superuser:
         return True
+    if hijacked.is_staff:
+        return hijacker.is_superuser
     return hijacker.is_staff and not hijacked.is_superuser
