@@ -28,7 +28,7 @@ class TestCanHijack(TestCase):
             assert can_hijack(hijacker=self.superuser, hijacked=hijacked)
 
     def test_staff_can_hijack_users_and_not_staff(self):
-        """Staff may impersonate users and other staff"""
+        """Staff may impersonate users but not other staff"""
         other_staff = UserFactory(is_staff=True)
         assert can_hijack(hijacker=self.staff, hijacked=self.user)
         assert not can_hijack(hijacker=self.staff, hijacked=other_staff)
@@ -90,11 +90,19 @@ class TestHijackViews(TestCase):
         assert self.client.session[SESSION_KEY] == str(self.staff.pk)
 
     def test_staff_cant_hijack_staff(self):
-        """Staff may impersonate other staff"""
+        """Staff may not impersonate other staff"""
         other_staff = UserFactory(is_staff=True)
         self.client.force_login(self.staff)
         self.acquire(other_staff)
         assert self.client.session[SESSION_KEY] != str(other_staff.pk)
+
+    def test_user_hijack_request_refused(self):
+        """A non-staff user posting to hijack directly is refused"""
+        hijacker = UserFactory()
+        self.client.force_login(hijacker)
+        response = self.acquire(self.user)
+        assert response.status_code == 403
+        assert self.client.session[SESSION_KEY] == str(hijacker.pk)
 
     def test_staff_cannot_hijack_superuser(self):
         """Staff are refused when trying to impersonate a superuser"""
