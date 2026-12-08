@@ -17,6 +17,8 @@ USER_AGENT = f"{requests.utils.default_user_agent()} {SERVICE_USER_AGENT} review
 HEROKU_API_URL = "https://api.heroku.com"
 CLOUDFLARE_API_URL = "https://api.cloudflare.com/client/v4"
 
+# The Cloudflare token only accepts requests from Fixie's static IPs
+os.environ["https_proxy"] = os.environ["FIXIE_URL"]
 
 def heroku_headers():
     """Headers for the Heroku Platform API"""
