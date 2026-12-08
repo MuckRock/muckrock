@@ -12,10 +12,13 @@ import requests
 
 SQUARELET_URL = os.environ["SQUARELET_URL"]
 CLIENT_ID = 1  # Add redirect URIs to MuckRock client
+
+HEROKU_APP_NAME = os.environ["HEROKU_APP_NAME"]
+REVIEW_APP_BASE_DOMAIN = os.environ.get("REVIEW_APP_BASE_DOMAIN", "herokuapp.com")
 REVIEW_APP_URL = (
-    f"https://{os.environ['HEROKU_APP_NAME']}"
-    ".herokuapp.com/accounts/complete/squarelet"
+    f"https://{HEROKU_APP_NAME}.{REVIEW_APP_BASE_DOMAIN}/accounts/complete/squarelet"
 )
+
 GITHUB_CLIENT = os.environ["GITHUB_ACTIONS_CLIENT"]
 GITHUB_SECRET = os.environ["GITHUB_ACTIONS_SECRET"]
 os.environ["https_proxy"] = os.environ["FIXIE_URL"]
