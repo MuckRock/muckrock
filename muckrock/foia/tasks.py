@@ -473,16 +473,19 @@ def gloo_context(comm):
         .first()
     )
     first = earlier.last()
+    if first is None:
+        return RequestContext(prior_status=prior_status)
     return RequestContext(
         prior_status=prior_status,
-        request_text=first.communication if first else "",
+        request_text=first.communication,
         thread=[
             ThreadMessage(
                 date=c.datetime.isoformat(),
                 from_agency=c.response,
                 text=c.communication,
             )
-            for c in earlier[:CONTEXT_MESSAGES]
+            # the original request is already sent as request_text
+            for c in earlier.exclude(pk=first.pk)[:CONTEXT_MESSAGES]
         ],
     )
 

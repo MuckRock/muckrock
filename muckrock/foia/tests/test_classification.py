@@ -102,7 +102,6 @@ class TestGlooContext(TestCase):
         assert [(m.date[:10], m.from_agency, m.text) for m in context.thread] == [
             ("2026-09-10", True, "Records attached"),
             ("2026-09-06", True, "Request received"),
-            ("2026-09-01", False, "Please send the records"),
         ]
 
     def test_ignores_later_communications(self):
@@ -113,7 +112,8 @@ class TestGlooContext(TestCase):
         context = gloo_context(latest)
 
         assert context.prior_status == "submitted"
-        assert [m.text for m in context.thread] == ["Please send the records"]
+        assert context.request_text == "Please send the records"
+        assert not context.thread
 
     def test_prior_status_skips_communications_without_one(self):
         self.comm(0, status="submitted")
