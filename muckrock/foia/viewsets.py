@@ -33,6 +33,7 @@ from muckrock.foia.serializers import (
     FOIARequestSerializer,
     IsOwner,
 )
+from muckrock.foia.utils import filing_blocked_message
 from muckrock.organization.models import Organization
 from muckrock.task.models import ResponseTask
 
@@ -273,9 +274,9 @@ class FOIARequestViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *_args, **_kwargs):
         """Submit new request"""
-        if request.user.profile.filing_blocked_message:
+        if not request.user.has_perm("foia.add_foiarequest"):
             return Response(
-                {"status": request.user.profile.filing_blocked_message},
+                {"status": filing_blocked_message(request.user)},
                 status=http_status.HTTP_403_FORBIDDEN,
             )
 

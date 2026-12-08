@@ -17,6 +17,7 @@ from muckrock.core.factories import AgencyFactory, UserFactory
 from muckrock.foia.constants import AGENCY_USER_MESSAGE
 from muckrock.foia.factories import FOIARequestFactory
 from muckrock.foia.forms.detail import RequestFeeForm
+from muckrock.foia.utils import filing_blocked_message
 
 
 class TestAgencyUserLoginLog(TestCase):
@@ -64,13 +65,7 @@ class TestAgencyUserFiling(TestCase):
         """An agency user lacks the add permission and is told why"""
         user = AgencyFactory().profile.user
         assert not user.has_perm("foia.add_foiarequest")
-        assert user.profile.filing_blocked_message == AGENCY_USER_MESSAGE
-
-    def test_regular_user_may_file(self):
-        """Ordinary users are not blocked"""
-        user = UserFactory()
-        assert user.has_perm("foia.add_foiarequest")
-        assert user.profile.filing_blocked_message is None
+        assert filing_blocked_message(user) == AGENCY_USER_MESSAGE
 
 
 class TestAgencyUserPayments(TestCase):

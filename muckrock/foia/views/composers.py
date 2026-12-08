@@ -30,6 +30,7 @@ from muckrock.agency.models import Agency
 from muckrock.foia.exceptions import BlockedFromFilingError, InsufficientRequestsError
 from muckrock.foia.forms import BaseComposerForm, ComposerForm, ContactInfoForm
 from muckrock.foia.models import FOIAComposer, FOIARequest, FOIATemplate
+from muckrock.foia.utils import filing_blocked_message
 
 
 def format_org_list(organizations):
@@ -100,7 +101,7 @@ class GenericComposer(BuyRequestsMixin):
         context = super().get_context_data(**kwargs)
         context["blocked_from_filing"] = (
             self.request.user.is_authenticated
-            and self.request.user.profile.filing_blocked_message is not None
+            and not self.request.user.has_perm("foia.add_foiarequest")
         )
         if self.request.user.is_authenticated:
             foias_filed = self.request.user.composers.exclude(status="started").count()
@@ -179,9 +180,7 @@ class GenericComposer(BuyRequestsMixin):
         except InsufficientRequestsError:
             messages.warning(self.request, "You need to purchase more requests")
         except BlockedFromFilingError:
-            messages.error(
-                self.request, self.request.user.profile.filing_blocked_message
-            )
+            messages.error(self.request, filing_blocked_message(self.request.user))
         else:
             self.request.session["ga"] = "request_submitted"
             mixpanel_event(
