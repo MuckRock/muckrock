@@ -31,6 +31,7 @@ from muckrock.foia.api_v2.serializers import (
 from muckrock.foia.exceptions import InsufficientRequestsError
 from muckrock.foia.models import FOIACommunication, FOIAFile, FOIARequest
 from muckrock.foia.models.composer import FOIAComposer
+from muckrock.foia.utils import filing_blocked_message
 
 
 def start_of_day(date):
@@ -116,9 +117,9 @@ class FOIARequestViewSet(
     )
     def create(self, request, *args, **kwargs):
         """Submit a new request"""
-        if request.user.profile.filing_blocked_message:
+        if not request.user.has_perm("foia.add_foiarequest"):
             return Response(
-                {"status": request.user.profile.filing_blocked_message},
+                {"status": filing_blocked_message(request.user)},
                 status=http_status.HTTP_403_FORBIDDEN,
             )
 
