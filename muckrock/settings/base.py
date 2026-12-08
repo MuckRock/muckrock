@@ -646,14 +646,18 @@ SIMPLE_JWT = {
 # handle preview deploys
 HEROKU_APP_NAME = os.environ.get("HEROKU_APP_NAME", "")
 
+# Parent domain for review app hostnames, default is bare herokuapp.com
+REVIEW_APP_BASE_DOMAIN = os.environ.get("REVIEW_APP_BASE_DOMAIN", "herokuapp.com")
+
 if "ALLOWED_HOSTS" in os.environ:
     ALLOWED_HOSTS = os.environ["ALLOWED_HOSTS"].split(",")
 else:
     ALLOWED_HOSTS = []
 
-# Add the heroku app name to allowed hosts
+# Add the review app's hosts to allowed hosts
+# Add the review app's host to allowed hosts
 if ENV == "staging" and HEROKU_APP_NAME:
-    ALLOWED_HOSTS.append(f"{HEROKU_APP_NAME}.herokuapp.com")
+    ALLOWED_HOSTS.append(f"{HEROKU_APP_NAME}.{REVIEW_APP_BASE_DOMAIN}")
 
 
 ACTSTREAM_SETTINGS = {"MANAGER": "muckrock.core.managers.MRActionManager"}
@@ -704,7 +708,7 @@ DOCCLOUD_OEMBED_REGEX = os.environ.get(
 DOCCLOUD_OEMBED_ENDPOINT = f"{DOCCLOUD_API_URL}/api/oembed/"
 
 if ENV == "staging" and HEROKU_APP_NAME:
-    MUCKROCK_URL = f"https://{HEROKU_APP_NAME}.herokuapp.com"
+    MUCKROCK_URL = f"https://{HEROKU_APP_NAME}.{REVIEW_APP_BASE_DOMAIN}"
 
 # Limit CORS support to just API endpoints
 CORS_URLS_REGEX = r"^/api(_v\d)?/.*$"
