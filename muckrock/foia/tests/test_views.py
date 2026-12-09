@@ -6,9 +6,11 @@ Tests for the FOIA views
 
 # Django
 from django.contrib.auth.models import AnonymousUser, User
+from django.db import connection
 from django.http.request import QueryDict
 from django.http.response import Http404
 from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
 
@@ -190,6 +192,41 @@ class TestFOIAViews(TestCase):
         assert 'value="NewAgencyTask"' not in content
         assert f'name="zendesk_pk" value="{snail_mail.pk}"' in content
         assert 'name="zendesk_name" value="SnailMailTask"' in content
+
+    def test_foia_processing_list_user(self):
+        """Processing requests show their user, and users can be filtered out"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        kept = FOIARequestFactory(
+            status="submitted", composer__user__profile__full_name="Kept Person"
+        )
+        dropped = FOIARequestFactory(
+            status="submitted", composer__user__profile__full_name="Dropped Person"
+        )
+
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, url)
+        content = response.content.decode()
+        assert "Kept Person" in content
+        assert "Dropped Person" in content
+        response = get_allowed(self.client, f"{url}?exclude_user={dropped.user.pk}")
+        assert list(response.context["object_list"]) == [kept]
+
+    def test_foia_processing_list_queries(self):
+        """The processing list's query count does not grow with its rows"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        url = reverse("foia-list-processing")
+        PortalTaskFactory(communication__foia__status="submitted")
+        # The first request seeds site settings, which would skew the count
+        get_allowed(self.client, url)
+        with CaptureQueriesContext(connection) as one_row:
+            get_allowed(self.client, url)
+        for _ in range(3):
+            PortalTaskFactory(communication__foia__status="submitted")
+        with CaptureQueriesContext(connection) as four_rows:
+            get_allowed(self.client, url)
+        assert len(four_rows) == len(one_row)
 
     def test_foia_bad_sort(self):
         """Test sorting against a non-existant field"""

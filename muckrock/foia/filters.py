@@ -244,6 +244,16 @@ class ProcessingFOIARequestFilterSet(JurisdictionFilterSet):
             attrs={"data-placeholder": "Search users", "data-minimum-input-length": 2},
         ),
     )
+    exclude_user = django_filters.ModelMultipleChoiceFilter(
+        field_name="composer__user",
+        label="Exclude Users",
+        queryset=User.objects.all(),
+        exclude=True,
+        widget=autocomplete.ModelSelect2Multiple(
+            url="user-autocomplete",
+            attrs={"data-placeholder": "Search users", "data-minimum-input-length": 2},
+        ),
+    )
     agency = django_filters.ModelMultipleChoiceFilter(
         queryset=Agency.objects.get_approved(),
         widget=autocomplete.ModelSelect2Multiple(
@@ -261,7 +271,7 @@ class ProcessingFOIARequestFilterSet(JurisdictionFilterSet):
 
     class Meta:
         model = FOIARequest
-        fields = ["user", "agency", "jurisdiction"]
+        fields = ["user", "exclude_user", "agency", "jurisdiction"]
 
 
 class AgencyFOIARequestFilterSet(CommunicationDateRangeFilterSet):

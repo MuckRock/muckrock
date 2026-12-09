@@ -600,6 +600,7 @@ class BaseProcessingRequestList(RequestList):
     default_order = "asc"
     sort_map = {
         "title": "title",
+        "user": "composer__user__profile__full_name",
         "date_submitted": "composer__datetime_submitted",
         "date_processing": "date_processing",
         "task_age": "task_age",
@@ -645,11 +646,12 @@ class BaseProcessingRequestList(RequestList):
                 "agency__jurisdiction__slug",
                 "agency__jurisdiction__level",
                 "agency__jurisdiction__parent__abbrev",
+                "composer__user__username",
+                "composer__user__profile__full_name",
                 "composer__datetime_submitted",
                 "crowdfund_id",
                 "date_processing",
             )
-            .select_related()
             .prefetch_related(
                 make_prefetch(PortalTask),
                 make_prefetch(SnailMailTask),
