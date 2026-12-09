@@ -159,6 +159,14 @@ class MCPAuthTests(ThreadedDBTestCase):
             "name": "Ada Lovelace",
         }
 
+    def test_tool_calls_are_logged_with_the_tokens_user(self):
+        with self.assertLogs("muckrock.mcp_server.middleware", "INFO") as logs:
+            asyncio.run(call_whoami(make_token(self.user.profile.uuid)))
+        [record] = logs.records
+        assert record.tool == "whoami"
+        assert record.user == str(self.user.profile.uuid)
+        assert record.outcome == "ok"
+
     def test_a_request_without_a_token_is_refused_with_the_metadata_url(self):
         response = asyncio.run(post_mcp())
         assert response.status_code == 401
