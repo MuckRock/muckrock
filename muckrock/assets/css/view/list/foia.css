@@ -1,10 +1,11 @@
 /*
- * The page container clips overflow, so the table scrolls itself. Capping it
- * at the window's height keeps its horizontal scrollbar on screen.
+ * The page container clips overflow, so the table scrolls itself. Keeping it
+ * shorter than the window below the fixed nav keeps its top and its
+ * horizontal scrollbar on screen together.
  */
 .processing-table {
   overflow: auto;
-  max-height: calc(100vh - var(--vr) * 2);
+  max-height: calc(100vh - 6rem);
 
   thead th {
     position: sticky;

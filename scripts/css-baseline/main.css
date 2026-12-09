@@ -9302,7 +9302,7 @@ div.place-map:after {
 }
 
 .processing-table {
-  max-height: calc(100vh - 1.1875rem * 2);
+  max-height: calc(100vh - 6rem);
   overflow: auto;
 }
 
