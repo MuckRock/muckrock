@@ -9301,8 +9301,18 @@ div.place-map:after {
   }
 }
 
-.processing-zendesk-cell input {
-  width: 7rem;
+.processing-note-cell,
+.processing-zendesk-cell {
+  min-width: 12rem;
+}
+
+.processing-note-cell textarea,
+.processing-zendesk-cell textarea {
+  width: 100%;
+}
+
+.processing-note-cell textarea {
+  background: #f8e8ca;
 }
 
 .global-header {

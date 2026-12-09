@@ -31,7 +31,7 @@
           {% csrf_token %}
           <input type="hidden" name="note_pk" value="{{ task.pk }}">
           <input type="hidden" name="note_name" value="{{ task_type.name }}">
-          <textarea name="note" rows="3" class="{% if task.note %}has-note{% endif %}">{{ task.note }}</textarea>
+          <textarea name="note" rows="3" placeholder="Note...">{{ task.note }}</textarea>
           <button type="submit" class="small primary button">Save Note</button>
         </form>
       {% endif %}
@@ -48,7 +48,7 @@
             <input type="hidden" name="zendesk_pk" value="{{ task.pk }}">
             <input type="hidden" name="zendesk_name" value="{{ task_type.name }}">
           {% endif %}
-          <input type="text" name="zendesk_note" placeholder="ZenDesk note...">
+          <textarea name="zendesk_note" rows="3" placeholder="ZenDesk note..."></textarea>
           <button type="submit" class="small primary button">Create Ticket</button>
         </form>
       {% endif %}
