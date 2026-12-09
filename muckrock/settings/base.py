@@ -654,7 +654,6 @@ if "ALLOWED_HOSTS" in os.environ:
 else:
     ALLOWED_HOSTS = []
 
-# Add the review app's hosts to allowed hosts
 # Add the review app's host to allowed hosts
 if ENV == "staging" and HEROKU_APP_NAME:
     ALLOWED_HOSTS.append(f"{HEROKU_APP_NAME}.{REVIEW_APP_BASE_DOMAIN}")
