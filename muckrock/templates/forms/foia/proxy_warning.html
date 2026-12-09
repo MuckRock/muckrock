@@ -1,0 +1,16 @@
+<div class="warning message">
+  <span class="symbol">
+    {% include 'lib/component/icon/warning.svg' %}
+  </span>
+  <span class="text">
+    <p>
+      Requests to
+      {% for state in states %}{% if not forloop.first %}{% if forloop.last %}{% if states|length > 2 %},{% endif %} and {% else %}, {% endif %}{% endif %}<a href="{{ state.get_absolute_url }}" target="_blank" rel="noopener noreferrer">{{ state.name }}</a>{% endfor %}
+      agencies require in-state residency, and we currently don't have a
+      volunteer who can file them for you. If you're not a resident, your
+      request will likely be rejected.
+      {# TODO: replace this placeholder with the real proxy help doc URL #}
+      <a href="https://help.muckrock.com/PLACEHOLDER-proxy-help" target="_blank" rel="noopener noreferrer">Learn more about residency requirements.</a>
+    </p>
+  </span>
+</div>

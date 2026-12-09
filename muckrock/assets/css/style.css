@@ -14,3 +14,6 @@
 @import "../vendor/fine-uploader/fine-uploader-new.css";
 @import "../vendor/tooltipster/tooltipster.bundle.css";
 @import "../vendor/pygments/pygments.css";
+
+/* Overrides of the styles above, so they must follow them */
+@import "./component/tooltip.css";
