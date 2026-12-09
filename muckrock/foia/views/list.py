@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce, Now
 from django.http import Http404
 from django.shortcuts import redirect
@@ -47,6 +47,7 @@ from muckrock.foia.models import (
     FOIARequest,
     FOIASavedSearch,
 )
+from muckrock.foia.processing import PROCESSING_TASKS
 from muckrock.foia.rules import can_embargo, can_embargo_permananently
 from muckrock.foia.tasks import export_csv, noindex_documentcloud
 from muckrock.news.models import Article
@@ -672,29 +673,50 @@ class BaseProcessingRequestList(RequestList):
         )
         return objects
 
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for foia in context["object_list"]:
+            foia.processing_task_type, foia.processing_task = self.displayed_task(foia)
+        return context
+
+    @staticmethod
+    def displayed_task(foia):
+        """The open task a request's row shows, read from the prefetched tasks"""
+        candidates = {
+            "portal": [
+                task
+                for comm in foia.portaltask_communications
+                for task in comm.open_portaltasks
+            ],
+            "snail_mail": [
+                task
+                for comm in foia.snailmailtask_communications
+                for task in comm.open_snailmailtasks
+            ],
+            "multirequest": foia.composer.open_multirequesttasks,
+            "payment_info": foia.open_paymentinfotasks,
+            "new_agency": foia.agency.open_newagencytasks,
+        }
+        for key, task_type in PROCESSING_TASKS.items():
+            if candidates[key]:
+                return task_type, candidates[key][0]
+        return None, None
+
     @staticmethod
     def task_age():
         """
-        Age of the oldest open task, checking task types in the same priority
-        order the template uses to pick which task to display.
+        Age of the open task each row shows.
         Requests without an open task have an age of zero.
         """
-
-        def oldest(task, **filters):
-            return Subquery(
-                task.objects.filter(resolved=False, **filters)
+        oldest = [
+            Subquery(
+                task_type.open_tasks()
                 .order_by("date_created")
                 .values("date_created")[:1]
             )
-
-        return Now() - Coalesce(
-            oldest(PortalTask, communication__foia=OuterRef("pk")),
-            oldest(SnailMailTask, communication__foia=OuterRef("pk")),
-            oldest(MultiRequestTask, composer=OuterRef("composer")),
-            oldest(PaymentInfoTask, foia=OuterRef("pk")),
-            oldest(NewAgencyTask, agency=OuterRef("agency")),
-            Now(),
-        )
+            for task_type in PROCESSING_TASKS.values()
+        ]
+        return Now() - Coalesce(*oldest, Now())
 
 
 class ProcessingRequestList(BaseProcessingRequestList):

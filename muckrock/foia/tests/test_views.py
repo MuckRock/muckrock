@@ -59,6 +59,7 @@ from muckrock.jurisdiction.factories import ExampleAppealFactory
 from muckrock.jurisdiction.models import Appeal
 from muckrock.project.forms import ProjectManagerForm
 from muckrock.task.factories import (
+    NewAgencyTaskFactory,
     PortalTaskFactory,
     ResponseTaskFactory,
     SnailMailTaskFactory,
@@ -172,6 +173,23 @@ class TestFOIAViews(TestCase):
         assert list(response.context["object_list"]) == [older, newer, no_task]
         response = get_allowed(self.client, url + "?sort=task_age&order=asc")
         assert list(response.context["object_list"]) == [no_task, newer, older]
+
+    def test_foia_processing_list_shows_highest_priority_task(self):
+        """A request with several open tasks shows the highest priority one"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        foia = FOIARequestFactory(status="submitted")
+        snail_mail = SnailMailTaskFactory(communication__foia=foia)
+        NewAgencyTaskFactory(agency=foia.agency)
+
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        (row,) = response.context["object_list"]
+        assert row.processing_task == snail_mail
+        content = response.content.decode()
+        assert "Snail Mail" in content
+        assert 'value="NewAgencyTask"' not in content
+        assert f'name="zendesk_pk" value="{snail_mail.pk}"' in content
+        assert 'name="zendesk_name" value="SnailMailTask"' in content
 
     def test_foia_bad_sort(self):
         """Test sorting against a non-existant field"""

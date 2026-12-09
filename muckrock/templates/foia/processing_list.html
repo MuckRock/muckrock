@@ -16,64 +16,23 @@
 {% endblock list-table-head %}
 
 {% block list-table-row %}
-  {% with object as foia %}
+  {% with foia=object task=object.processing_task task_type=object.processing_task_type %}
     <td><a class="bold" href="{{ foia.get_absolute_url }}">{{ foia.title }}</a></td>
     <td>{{ foia.composer.datetime_submitted|date:"m/d/Y" }}</td>
     <td>{% if foia.status == "submitted" %}{{ foia.processing_length }} days{% else %}&mdash;{% endif %}</td>
-    <td>
-      {% if foia.portaltask_communications.0.open_portaltasks %}
-        Portal
-      {% elif foia.snailmailtask_communications.0.open_snailmailtasks %}
-        Snail Mail
-      {% elif foia.composer.open_multirequesttasks %}
-        Multirequest
-      {% elif foia.open_paymentinfotasks %}
-        Payment Info
-      {% elif foia.agency.open_newagencytasks %}
-        New Agency
-      {% else %}
-        <span class="grey">No task</span>
-      {% endif %}
-    </td>
-    <td>
-      {% if foia.portaltask_communications.0.open_portaltasks %}
-        {{ foia.portaltask_communications.0.open_portaltasks.0.days_old }} days
-      {% elif foia.snailmailtask_communications.0.open_snailmailtasks %}
-        {{ foia.snailmailtask_communications.0.open_snailmailtasks.0.days_old }} days
-      {% elif foia.composer.open_multirequesttasks %}
-        {{ foia.composer.open_multirequesttasks.0.days_old }} days
-      {% elif foia.open_paymentinfotasks %}
-        {{ foia.open_paymentinfotasks.0.days_old }} days
-      {% elif foia.agency.open_newagencytasks %}
-        {{ foia.agency.open_newagencytasks.0.days_old }} days
-      {% else %}
-        <span class="grey">No task</span>
-      {% endif %}
-    </td>
+    <td>{% if task %}{{ task_type.label }}{% else %}<span class="grey">No task</span>{% endif %}</td>
+    <td>{% if task %}{{ task.days_old }} days{% else %}<span class="grey">No task</span>{% endif %}</td>
     <td class="processing-zendesk-cell">
-      {% firstof foia.portaltask_communications.0.open_portaltasks.0.zendesk_ticket_id foia.snailmailtask_communications.0.open_snailmailtasks.0.zendesk_ticket_id foia.composer.open_multirequesttasks.0.zendesk_ticket_id foia.open_paymentinfotasks.0.zendesk_ticket_id foia.agency.open_newagencytasks.0.zendesk_ticket_id  as zendesk_ticket_id %}
-      {% if zendesk_ticket_id %}
-        <a href="https://muckrock.zendesk.com/agent/tickets/{{zendesk_ticket_id}}" target="_blank">
+      {% if task.zendesk_ticket_id %}
+        <a href="https://muckrock.zendesk.com/agent/tickets/{{ task.zendesk_ticket_id }}" target="_blank">
           ZenDesk Ticket
         </a>
       {% else %}
         <form method="post">
           {% csrf_token %}
-          {% if foia.portaltask_communications.0.open_portaltasks %}
-            <input type="hidden" name="zendesk_pk" value="{{ foia.portaltask_communications.0.open_portaltasks.0.pk }}">
-            <input type="hidden" name="zendesk_name" value="PortalTask">
-          {% elif foia.snailmailtask_communications.0.open_snailmailtasks %}
-            <input type="hidden" name="zendesk_pk" value="{{ foia.snailmailtask_communications.0.open_snailmailtasks.0.pk }}">
-            <input type="hidden" name="zendesk_name" value="SnailMailTask">
-          {% elif foia.composer.open_multirequesttasks %}
-            <input type="hidden" name="zendesk_pk" value="{{ foia.composer.open_multirequesttasks.0.pk }}">
-            <input type="hidden" name="zendesk_name" value="MultiRequestTask">
-          {% elif foia.open_paymentinfotasks %}
-            <input type="hidden" name="zendesk_pk" value="{{ foia.open_paymentinfotasks.0.pk }}">
-            <input type="hidden" name="zendesk_name" value="PaymentInfoTask">
-          {% elif foia.agency.open_newagencytasks %}
-            <input type="hidden" name="zendesk_pk" value="{{ foia.agency.open_newagencytasks.0.pk }}">
-            <input type="hidden" name="zendesk_name" value="NewAgencyTask">
+          {% if task %}
+            <input type="hidden" name="zendesk_pk" value="{{ task.pk }}">
+            <input type="hidden" name="zendesk_name" value="{{ task_type.name }}">
           {% endif %}
           <input type="text" name="zendesk_note" placeholder="ZenDesk note...">
           <button type="submit" class="small primary button">Create Ticket</button>
@@ -81,22 +40,20 @@
       {% endif %}
     </td>
     <td>
-      {% if foia.portaltask_communications.0.open_portaltasks %}
-        {{ foia.portaltask_communications.0.open_portaltasks.0.get_category_display }}
-      {% elif foia.snailmailtask_communications.0.open_snailmailtasks %}
-        {{ foia.snailmailtask_communications.0.open_snailmailtasks.0.get_category_display }}
+      {% if task_type.name == "PortalTask" or task_type.name == "SnailMailTask" %}
+        {{ task.get_category_display }}
       {% endif %}
     </td>
     <td>
-      {% if foia.portaltask_communications.0.open_portaltasks %}
-        {{ foia.portaltask_communications.0.open_portaltasks.0.reason }}
-      {% elif foia.snailmailtask_communications.0.open_snailmailtasks %}
-        {{ foia.snailmailtask_communications.0.open_snailmailtasks.0.get_reason_display }}
+      {% if task_type.name == "PortalTask" %}
+        {{ task.reason }}
+      {% elif task_type.name == "SnailMailTask" %}
+        {{ task.get_reason_display }}
       {% endif %}
     </td>
     <td>
-      {% if foia.snailmailtask_communications.0.open_snailmailtasks %}
-        {{ foia.snailmailtask_communications.0.open_snailmailtasks.0.error_msg }}
+      {% if task_type.name == "SnailMailTask" %}
+        {{ task.error_msg }}
       {% endif %}
     </td>
     <td>{{ foia.pk }}</td>
