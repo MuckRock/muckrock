@@ -124,6 +124,100 @@ class TestFOIAViews(TestCase):
                     )
                 ]
 
+    def test_foia_bad_sort(self):
+        """Test sorting against a non-existant field"""
+        response = get_allowed(self.client, reverse("foia-list") + "?sort=test")
+        assert response.status_code == 200
+
+    def test_foia_detail(self):
+        """Test the foia-detail view"""
+
+        foia = FOIARequestFactory()
+        get_allowed(
+            self.client,
+            reverse(
+                "foia-detail",
+                kwargs={
+                    "idx": foia.pk,
+                    "slug": foia.slug,
+                    "jurisdiction": foia.jurisdiction.slug,
+                    "jidx": foia.jurisdiction.pk,
+                },
+            ),
+        )
+
+    def test_foia_detail_print(self):
+        """The print view should render with metadata and communications"""
+
+        foia = FOIARequestFactory()
+        FOIACommunicationFactory(foia=foia)
+        response = get_allowed(
+            self.client,
+            reverse(
+                "foia-detail-print",
+                kwargs={
+                    "idx": foia.pk,
+                    "slug": foia.slug,
+                    "jurisdiction": foia.jurisdiction.slug,
+                    "jidx": foia.jurisdiction.pk,
+                },
+            ),
+        )
+        assert b"request-print" in response.content
+
+    def test_feeds(self):
+        """Test the RSS feed views"""
+
+        user = UserFactory()
+        foias = FOIARequestFactory.create_batch(4, composer__user=user)
+
+        get_allowed(self.client, reverse("foia-submitted-feed"))
+        get_allowed(self.client, reverse("foia-done-feed"))
+        get_allowed(self.client, reverse("foia-feed", kwargs={"idx": foias[0].pk}))
+        get_allowed(
+            self.client,
+            reverse("foia-user-submitted-feed", kwargs={"username": user.username}),
+        )
+        get_allowed(
+            self.client,
+            reverse("foia-user-done-feed", kwargs={"username": user.username}),
+        )
+        get_allowed(
+            self.client, reverse("foia-user-feed", kwargs={"username": user.username})
+        )
+
+    def test_404_views(self):
+        """Test views that should give a 404 error"""
+
+        get_404(
+            self.client,
+            reverse(
+                "foia-detail",
+                kwargs={
+                    "idx": 1,
+                    "slug": "test-c",
+                    "jurisdiction": "massachusetts",
+                    "jidx": 1,
+                },
+            ),
+        )
+        get_404(
+            self.client,
+            reverse(
+                "foia-detail",
+                kwargs={
+                    "idx": 2,
+                    "slug": "test-c",
+                    "jurisdiction": "massachusetts",
+                    "jidx": 1,
+                },
+            ),
+        )
+
+
+class TestProcessingRequestList(TestCase):
+    """Tests for the staff processing request lists"""
+
     def test_foia_processing_list(self):
         """Test the foia processing list view"""
 
@@ -289,95 +383,36 @@ class TestFOIAViews(TestCase):
             )
         create.delay.assert_called_once()
 
-    def test_foia_bad_sort(self):
-        """Test sorting against a non-existant field"""
-        response = get_allowed(self.client, reverse("foia-list") + "?sort=test")
-        assert response.status_code == 200
+    def test_foia_processing_list_filter_assignee(self):
+        """Processing requests can be filtered to, or away from, an assignee"""
 
-    def test_foia_detail(self):
-        """Test the foia-detail view"""
+        self.client.force_login(UserFactory(is_staff=True))
+        staffer = UserFactory()
+        theirs = PortalTaskFactory(
+            communication__foia__status="submitted", assigned=staffer
+        ).communication.foia
+        others = SnailMailTaskFactory(
+            communication__foia__status="submitted", assigned=UserFactory()
+        ).communication.foia
+        unassigned = FOIARequestFactory(status="submitted")
 
-        foia = FOIARequestFactory()
-        get_allowed(
-            self.client,
-            reverse(
-                "foia-detail",
-                kwargs={
-                    "idx": foia.pk,
-                    "slug": foia.slug,
-                    "jurisdiction": foia.jurisdiction.slug,
-                    "jidx": foia.jurisdiction.pk,
-                },
-            ),
-        )
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, f"{url}?assignee={staffer.pk}")
+        assert list(response.context["object_list"]) == [theirs]
+        response = get_allowed(self.client, f"{url}?exclude_assignee={staffer.pk}")
+        assert set(response.context["object_list"]) == {others, unassigned}
 
-    def test_foia_detail_print(self):
-        """The print view should render with metadata and communications"""
+    def test_foia_processing_list_filter_task_type(self):
+        """Processing requests can be filtered by the type of their open task"""
 
-        foia = FOIARequestFactory()
-        FOIACommunicationFactory(foia=foia)
-        response = get_allowed(
-            self.client,
-            reverse(
-                "foia-detail-print",
-                kwargs={
-                    "idx": foia.pk,
-                    "slug": foia.slug,
-                    "jurisdiction": foia.jurisdiction.slug,
-                    "jidx": foia.jurisdiction.pk,
-                },
-            ),
-        )
-        assert b"request-print" in response.content
+        self.client.force_login(UserFactory(is_staff=True))
+        PortalTaskFactory(communication__foia__status="submitted")
+        new_agency = FOIARequestFactory(status="submitted")
+        NewAgencyTaskFactory(agency=new_agency.agency)
 
-    def test_feeds(self):
-        """Test the RSS feed views"""
-
-        user = UserFactory()
-        foias = FOIARequestFactory.create_batch(4, composer__user=user)
-
-        get_allowed(self.client, reverse("foia-submitted-feed"))
-        get_allowed(self.client, reverse("foia-done-feed"))
-        get_allowed(self.client, reverse("foia-feed", kwargs={"idx": foias[0].pk}))
-        get_allowed(
-            self.client,
-            reverse("foia-user-submitted-feed", kwargs={"username": user.username}),
-        )
-        get_allowed(
-            self.client,
-            reverse("foia-user-done-feed", kwargs={"username": user.username}),
-        )
-        get_allowed(
-            self.client, reverse("foia-user-feed", kwargs={"username": user.username})
-        )
-
-    def test_404_views(self):
-        """Test views that should give a 404 error"""
-
-        get_404(
-            self.client,
-            reverse(
-                "foia-detail",
-                kwargs={
-                    "idx": 1,
-                    "slug": "test-c",
-                    "jurisdiction": "massachusetts",
-                    "jidx": 1,
-                },
-            ),
-        )
-        get_404(
-            self.client,
-            reverse(
-                "foia-detail",
-                kwargs={
-                    "idx": 2,
-                    "slug": "test-c",
-                    "jurisdiction": "massachusetts",
-                    "jidx": 1,
-                },
-            ),
-        )
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, f"{url}?task_type=new_agency")
+        assert list(response.context["object_list"]) == [new_agency]
 
 
 class TestRequestDetailView(TestCase):

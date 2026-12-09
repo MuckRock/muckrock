@@ -12,6 +12,7 @@ import re
 
 # Third Party
 import django_filters
+from dal import forward
 
 # MuckRock
 from muckrock.agency.models import Agency
@@ -20,6 +21,7 @@ from muckrock.core import autocomplete
 from muckrock.core.filters import BLANK_STATUS, NULL_BOOLEAN_CHOICES, DateRangeWidget
 from muckrock.foia.models import EMBARGO_CHOICES, FOIACommunication, FOIARequest
 from muckrock.foia.models.log import FOIALogEntry
+from muckrock.foia.processing import PROCESSING_TASKS
 from muckrock.project.models import Project
 from muckrock.tags.models import Tag
 from muckrock.task.constants import SNAIL_MAIL_CATEGORIES
@@ -269,9 +271,66 @@ class ProcessingFOIARequestFilterSet(JurisdictionFilterSet):
         ),
     )
 
+    assignee = django_filters.ModelMultipleChoiceFilter(
+        label="Assignee",
+        queryset=User.objects.all(),
+        method="filter_assignee",
+        widget=autocomplete.ModelSelect2Multiple(
+            url="user-autocomplete",
+            attrs={"data-placeholder": "Search users"},
+            forward=(forward.Const(True, "tasks"),),
+        ),
+    )
+    exclude_assignee = django_filters.ModelMultipleChoiceFilter(
+        label="Exclude Assignees",
+        queryset=User.objects.all(),
+        method="filter_exclude_assignee",
+        widget=autocomplete.ModelSelect2Multiple(
+            url="user-autocomplete",
+            attrs={"data-placeholder": "Search users"},
+            forward=(forward.Const(True, "tasks"),),
+        ),
+    )
+    task_type = django_filters.ChoiceFilter(
+        label="Task Type",
+        choices=[(key, task_type.label) for key, task_type in PROCESSING_TASKS.items()],
+        method="filter_task_type",
+    )
+
     class Meta:
         model = FOIARequest
         fields = ["user", "exclude_user", "agency", "jurisdiction"]
+
+    @staticmethod
+    def has_open_task(task_types, **filters):
+        """Matches requests with an open task of one of these types"""
+        condition = Q()
+        for task_type in task_types:
+            condition |= Exists(task_type.open_tasks().filter(**filters))
+        return condition
+
+    def filter_assignee(self, queryset, name, value):
+        """Requests with any open task assigned to one of these users"""
+        # pylint: disable=unused-argument
+        if not value:
+            return queryset
+        return queryset.filter(
+            self.has_open_task(PROCESSING_TASKS.values(), assigned__in=value)
+        )
+
+    def filter_exclude_assignee(self, queryset, name, value):
+        """Requests with no open task assigned to any of these users"""
+        # pylint: disable=unused-argument
+        if not value:
+            return queryset
+        return queryset.exclude(
+            self.has_open_task(PROCESSING_TASKS.values(), assigned__in=value)
+        )
+
+    def filter_task_type(self, queryset, name, value):
+        """Requests with an open task of this type"""
+        # pylint: disable=unused-argument
+        return queryset.filter(self.has_open_task([PROCESSING_TASKS[value]]))
 
 
 class AgencyFOIARequestFilterSet(CommunicationDateRangeFilterSet):
