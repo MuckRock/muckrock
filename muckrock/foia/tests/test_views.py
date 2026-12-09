@@ -18,6 +18,7 @@ from django.utils import timezone
 import datetime
 from datetime import date, timedelta
 from operator import attrgetter
+from unittest import mock
 
 # Third Party
 import pytest
@@ -217,16 +218,76 @@ class TestFOIAViews(TestCase):
 
         self.client.force_login(UserFactory(is_staff=True))
         url = reverse("foia-list-processing")
-        PortalTaskFactory(communication__foia__status="submitted")
+        PortalTaskFactory(
+            communication__foia__status="submitted", assigned=UserFactory()
+        )
         # The first request seeds site settings, which would skew the count
         get_allowed(self.client, url)
         with CaptureQueriesContext(connection) as one_row:
             get_allowed(self.client, url)
         for _ in range(3):
-            PortalTaskFactory(communication__foia__status="submitted")
+            PortalTaskFactory(
+                communication__foia__status="submitted", assigned=UserFactory()
+            )
         with CaptureQueriesContext(connection) as four_rows:
             get_allowed(self.client, url)
         assert len(four_rows) == len(one_row)
+
+    def test_foia_processing_list_assignee(self):
+        """Processing requests show who their open task is assigned to"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        PortalTaskFactory(
+            communication__foia__status="submitted",
+            assigned=UserFactory(profile__full_name="Assigned Staffer"),
+        )
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        assert "Assigned Staffer" in response.content.decode()
+
+    def test_foia_processing_list_edit_note(self):
+        """Staff can edit an open task's note from the portal processing list"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = PortalTaskFactory(communication__foia__status="submitted")
+        url = reverse("foia-list-processing-portal")
+
+        response = self.client.post(
+            url,
+            {"note_pk": task.pk, "note_name": "PortalTask", "note": "Call on Monday"},
+        )
+        assert response.status_code == 302
+        task.refresh_from_db()
+        assert task.note == "Call on Monday"
+        response = get_allowed(self.client, url)
+        assert "Call on Monday" in response.content.decode()
+
+    def test_foia_processing_list_edit_note_other_task(self):
+        """Notes can only be edited on the task types the processing list shows"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = ResponseTaskFactory()
+        self.client.post(
+            reverse("foia-list-processing"),
+            {"note_pk": task.pk, "note_name": "ResponseTask", "note": "Changed"},
+        )
+        task.refresh_from_db()
+        assert task.note == ""
+
+    def test_foia_processing_list_zendesk_portal(self):
+        """The portal processing list creates ZenDesk tickets"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = PortalTaskFactory(communication__foia__status="submitted")
+        with mock.patch("muckrock.foia.views.list.create_generic_ticket") as create:
+            self.client.post(
+                reverse("foia-list-processing-portal"),
+                {
+                    "zendesk_pk": task.pk,
+                    "zendesk_name": "PortalTask",
+                    "zendesk_note": "Help",
+                },
+            )
+        create.delay.assert_called_once()
 
     def test_foia_bad_sort(self):
         """Test sorting against a non-existant field"""

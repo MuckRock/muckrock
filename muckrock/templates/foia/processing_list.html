@@ -8,6 +8,8 @@
   <th width="10%" data-sort="date_processing">Processing</th>
   <th width="10%">Task</th>
   <th width="10%" data-sort="task_age">Task Age</th>
+  <th width="10%">Assignee</th>
+  <th width="15%">Note</th>
   <th width="10%">Ticket</th>
   <th width="10%">Category</th>
   <th width="10%">Reason</th>
@@ -22,6 +24,18 @@
     <td>{% if foia.status == "submitted" %}{{ foia.processing_length }} days{% else %}&mdash;{% endif %}</td>
     <td>{% if task %}{{ task_type.label }}{% else %}<span class="grey">No task</span>{% endif %}</td>
     <td>{% if task %}{{ task.days_old }} days{% else %}<span class="grey">No task</span>{% endif %}</td>
+    <td>{% if task.assigned %}{{ task.assigned.profile.full_name }}{% endif %}</td>
+    <td class="processing-note-cell">
+      {% if task %}
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="note_pk" value="{{ task.pk }}">
+          <input type="hidden" name="note_name" value="{{ task_type.name }}">
+          <textarea name="note" rows="3" class="{% if task.note %}has-note{% endif %}">{{ task.note }}</textarea>
+          <button type="submit" class="small primary button">Save Note</button>
+        </form>
+      {% endif %}
+    </td>
     <td class="processing-zendesk-cell">
       {% if task.zendesk_ticket_id %}
         <a href="https://muckrock.zendesk.com/agent/tickets/{{ task.zendesk_ticket_id }}" target="_blank">

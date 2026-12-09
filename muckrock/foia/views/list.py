@@ -615,6 +615,11 @@ class BaseProcessingRequestList(RequestList):
     def get_queryset(self):
         """Apply select and prefetch related"""
 
+        def open_tasks(task):
+            return task.objects.filter(resolved=False).select_related(
+                "assigned__profile"
+            )
+
         def make_prefetch(task):
             """
             Make a Prefetch object to get tasks from the communications for
@@ -628,7 +633,7 @@ class BaseProcessingRequestList(RequestList):
                 ).prefetch_related(
                     Prefetch(
                         f"{name}_set",
-                        queryset=task.objects.filter(resolved=False),
+                        queryset=open_tasks(task),
                         to_attr=f"open_{name}s",
                     ),
                 ),
@@ -657,17 +662,17 @@ class BaseProcessingRequestList(RequestList):
                 make_prefetch(SnailMailTask),
                 Prefetch(
                     "paymentinfotask_set",
-                    queryset=PaymentInfoTask.objects.filter(resolved=False),
+                    queryset=open_tasks(PaymentInfoTask),
                     to_attr="open_paymentinfotasks",
                 ),
                 Prefetch(
                     "composer__multirequesttask_set",
-                    queryset=MultiRequestTask.objects.filter(resolved=False),
+                    queryset=open_tasks(MultiRequestTask),
                     to_attr="open_multirequesttasks",
                 ),
                 Prefetch(
                     "agency__newagencytask_set",
-                    queryset=NewAgencyTask.objects.filter(resolved=False),
+                    queryset=open_tasks(NewAgencyTask),
                     to_attr="open_newagencytasks",
                 ),
             )
@@ -680,6 +685,42 @@ class BaseProcessingRequestList(RequestList):
         for foia in context["object_list"]:
             foia.processing_task_type, foia.processing_task = self.displayed_task(foia)
         return context
+
+    def post(self, request, *args, **kwargs):
+        if "zendesk_pk" in request.POST:
+            create_generic_ticket.delay(
+                request.POST["zendesk_pk"],
+                request.POST["zendesk_name"],
+                request.POST.get("zendesk_note", ""),
+                request.user.email,
+            )
+            messages.success(request, "Creating ZenDesk Ticket...")
+        elif "note_pk" in request.POST:
+            self._save_note(request)
+        else:
+            return super().post(request, *args, **kwargs)
+        return redirect(
+            "{}?{}".format(
+                reverse(request.resolver_match.view_name), request.GET.urlencode()
+            )
+        )
+
+    @staticmethod
+    def _save_note(request):
+        """Save the note on one of the open tasks this list shows"""
+        models = {
+            task_type.name: task_type.model for task_type in PROCESSING_TASKS.values()
+        }
+        model = models.get(request.POST.get("note_name"))
+        task = None
+        if model is not None:
+            task = model.objects.filter(pk=request.POST.get("note_pk")).first()
+        if task is None:
+            messages.error(request, "Could not find that task")
+            return
+        task.note = request.POST.get("note", "")
+        task.save()
+        messages.success(request, "Note saved")
 
     @staticmethod
     def displayed_task(foia):
@@ -726,24 +767,6 @@ class ProcessingRequestList(BaseProcessingRequestList):
 
     def get_queryset(self):
         return super().get_queryset().filter(status="submitted")
-
-    def post(self, request, *args, **kwargs):
-        # handle ZenDesk ticket creation
-        if "zendesk_pk" in request.POST:
-            create_generic_ticket.delay(
-                request.POST["zendesk_pk"],
-                request.POST["zendesk_name"],
-                request.POST.get("zendesk_note", ""),
-                request.user.email,
-            )
-            messages.success(request, "Creating ZenDesk Ticket...")
-            return redirect(
-                "{}?{}".format(
-                    reverse(request.resolver_match.view_name), request.GET.urlencode()
-                )
-            )
-        else:
-            return super().post(request, *args, **kwargs)
 
 
 class PortalProcessingRequestList(BaseProcessingRequestList):
