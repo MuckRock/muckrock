@@ -10,11 +10,9 @@
   <th data-sort="user">User</th>
   <th data-sort="date_submitted">Created</th>
   <th data-sort="date_processing">Processing</th>
-  <th>Task</th>
-  <th data-sort="task_age">Task Age</th>
+  <th data-sort="task_age">Task</th>
   <th>Assignee</th>
   <th>Notes</th>
-  <th>Category</th>
   <th>Reason</th>
   <th>MR</th>
 {% endblock list-table-head %}
@@ -25,8 +23,13 @@
     <td>{{ foia.user.profile.full_name }} <span class="grey">({{ foia.user.username }})</span></td>
     <td>{{ foia.composer.datetime_submitted|date:"m/d/Y" }}</td>
     <td>{% if foia.status == "submitted" %}{{ foia.processing_length }} days{% else %}&mdash;{% endif %}</td>
-    <td>{% if task %}{{ task_type.label }}{% else %}<span class="grey">No task</span>{% endif %}</td>
-    <td>{% if task %}{{ task.days_old }} days{% else %}<span class="grey">No task</span>{% endif %}</td>
+    <td>
+      {% if task %}
+        {{ task_type.label }}<br><span class="grey">{{ task.days_old }} days</span>
+      {% else %}
+        <span class="grey">No task</span>
+      {% endif %}
+    </td>
     <td>{% if task.assigned %}{{ task.assigned.profile.full_name }}{% endif %}</td>
     <td class="processing-notes-cell">
       {% if task %}
@@ -56,10 +59,8 @@
     </td>
     <td>
       {% if task_type.name == "PortalTask" or task_type.name == "SnailMailTask" %}
-        {{ task.get_category_display }}
+        <strong>{{ task.get_category_display }}</strong><br>
       {% endif %}
-    </td>
-    <td>
       {% if task_type.name == "PortalTask" %}
         {{ task.reason }}
       {% elif task_type.name == "SnailMailTask" %}

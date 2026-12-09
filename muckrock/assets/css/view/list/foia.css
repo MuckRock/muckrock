@@ -1,6 +1,18 @@
-/* The page container clips overflow, so wide tables must scroll themselves */
+/*
+ * The page container clips overflow, so the table scrolls itself. Capping it
+ * at the window's height keeps its horizontal scrollbar on screen.
+ */
 .processing-table {
-  overflow-x: auto;
+  overflow: auto;
+  max-height: calc(100vh - var(--vr) * 2);
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-white-pure);
+    box-shadow: inset 0 calc(var(--border-width) * -1) var(--color-grey-6);
+  }
 }
 
 .processing-notes-cell {
