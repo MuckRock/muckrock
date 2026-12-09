@@ -208,6 +208,7 @@ MIDDLEWARE = (
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "hijack.middleware.HijackUserMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "debug_toolbar.middleware.DebugToolbarMiddleware",
     "django.contrib.flatpages.middleware.FlatpageFallbackMiddleware",
@@ -905,8 +906,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
 # for google analytics
 VIEW_ID = os.environ.get("VIEW_ID", "")
 
-HIJACK_AUTHORIZE_STAFF = True
-HIJACK_AUTHORIZE_STAFF_TO_HIJACK_STAFF = True
+HIJACK_PERMISSION_CHECK = "muckrock.accounts.permissions.can_hijack"
 
 MULTI_REVIEW_AMOUNT = 2
 
