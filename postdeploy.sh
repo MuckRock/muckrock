@@ -20,7 +20,7 @@ if [ -n "$HEROKU_APP_NAME" ] && [ "$DJANGO_ENV" = "staging" ]; then
 
   # Attach the custom domain, DNS record and certificate when a custom base domain is set
   if [ -n "$REVIEW_APP_BASE_DOMAIN" ] && [ "$REVIEW_APP_BASE_DOMAIN" != "herokuapp.com" ]; then
-    python3 "$(dirname "$0")/scripts/review_app_domain.py" add
+    python3 "$(dirname "$0")/scripts/review_app_setup/review_app_domain.py" add
     heroku certs:auto:enable --app "$HEROKU_APP_NAME"
   fi
   # Call the Python postdeploy script to add the review app redirect URI
