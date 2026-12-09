@@ -225,6 +225,20 @@ class TestProcessingRequestList(TestCase):
         self.client.force_login(user)
         get_allowed(self.client, reverse("foia-list-processing"))
 
+    def test_foia_processing_list_scrolls(self):
+        """The processing table sits in a box that scrolls when it is too wide"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        FOIARequestFactory(status="submitted")
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        content = response.content.decode()
+        wrapper = content.index('<div class="processing-table">')
+        assert (
+            wrapper
+            < content.index("<table", wrapper)
+            < content.index("</div>", wrapper)
+        )
+
     def test_foia_processing_list_days(self):
         """Processing days only show for submitted requests, task age always shows"""
 

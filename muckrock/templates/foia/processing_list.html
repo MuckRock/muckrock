@@ -1,19 +1,22 @@
 {% extends "foia/list.html" %}
 {% load tags %}
 
+{% block list-objects %}
+  <div class="processing-table">{{ block.super }}</div>
+{% endblock list-objects %}
+
 {% block list-table-head %}
   <th data-sort="title">Title</th>
-  <th width="10%" data-sort="user">User</th>
-  <th width="10%" data-sort="date_submitted">Created</th>
-  <th width="10%" data-sort="date_processing">Processing</th>
-  <th width="10%">Task</th>
-  <th width="10%" data-sort="task_age">Task Age</th>
-  <th width="10%">Assignee</th>
-  <th width="15%">Note</th>
-  <th width="10%">Ticket</th>
-  <th width="10%">Category</th>
-  <th width="10%">Reason</th>
-  <th width="10%">MR</th>
+  <th data-sort="user">User</th>
+  <th data-sort="date_submitted">Created</th>
+  <th data-sort="date_processing">Processing</th>
+  <th>Task</th>
+  <th data-sort="task_age">Task Age</th>
+  <th>Assignee</th>
+  <th>Notes</th>
+  <th>Category</th>
+  <th>Reason</th>
+  <th>MR</th>
 {% endblock list-table-head %}
 
 {% block list-table-row %}
@@ -25,18 +28,16 @@
     <td>{% if task %}{{ task_type.label }}{% else %}<span class="grey">No task</span>{% endif %}</td>
     <td>{% if task %}{{ task.days_old }} days{% else %}<span class="grey">No task</span>{% endif %}</td>
     <td>{% if task.assigned %}{{ task.assigned.profile.full_name }}{% endif %}</td>
-    <td class="processing-note-cell">
+    <td class="processing-notes-cell">
       {% if task %}
         <form method="post">
           {% csrf_token %}
           <input type="hidden" name="note_pk" value="{{ task.pk }}">
           <input type="hidden" name="note_name" value="{{ task_type.name }}">
-          <textarea name="note" rows="3" placeholder="Note...">{{ task.note }}</textarea>
+          <textarea name="note" rows="2" placeholder="Note...">{{ task.note }}</textarea>
           <button type="submit" class="small primary button">Save Note</button>
         </form>
       {% endif %}
-    </td>
-    <td class="processing-zendesk-cell">
       {% if task.zendesk_ticket_id %}
         <a href="https://muckrock.zendesk.com/agent/tickets/{{ task.zendesk_ticket_id }}" target="_blank">
           ZenDesk Ticket
@@ -48,7 +49,7 @@
             <input type="hidden" name="zendesk_pk" value="{{ task.pk }}">
             <input type="hidden" name="zendesk_name" value="{{ task_type.name }}">
           {% endif %}
-          <textarea name="zendesk_note" rows="3" placeholder="ZenDesk note..."></textarea>
+          <textarea name="zendesk_note" rows="2" placeholder="ZenDesk note..."></textarea>
           <button type="submit" class="small primary button">Create Ticket</button>
         </form>
       {% endif %}

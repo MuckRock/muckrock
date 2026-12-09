@@ -9301,17 +9301,27 @@ div.place-map:after {
   }
 }
 
-.processing-note-cell,
-.processing-zendesk-cell {
+.processing-table {
+  overflow-x: auto;
+}
+
+.processing-notes-cell {
   min-width: 12rem;
 }
 
-.processing-note-cell textarea,
-.processing-zendesk-cell textarea {
-  width: 100%;
+.processing-notes-cell form + a,
+.processing-notes-cell form + form {
+  margin-top: 0.59375rem;
+  display: block;
 }
 
-.processing-note-cell textarea {
+.processing-notes-cell textarea {
+  width: 100%;
+  margin-bottom: 0.296875rem;
+  display: block;
+}
+
+.processing-notes-cell textarea[name=note] {
   background: #f8e8ca;
 }
 

@@ -1,12 +1,24 @@
-.processing-zendesk-cell,
-.processing-note-cell {
-  min-width: 12rem;
-
-  textarea {
-    width: 100%;
-  }
+/* The page container clips overflow, so wide tables must scroll themselves */
+.processing-table {
+  overflow-x: auto;
 }
 
-.processing-note-cell textarea {
-  background: var(--color-yellow-light);
+.processing-notes-cell {
+  min-width: 12rem;
+
+  form + form,
+  form + a {
+    display: block;
+    margin-top: calc(var(--vr) * 0.5);
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: calc(var(--vr) * 0.25);
+  }
+
+  textarea[name="note"] {
+    background: var(--color-yellow-light);
+  }
 }
