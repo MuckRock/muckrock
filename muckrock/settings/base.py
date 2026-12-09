@@ -35,6 +35,10 @@ SITE_ROOT = os.path.realpath(os.path.dirname(os.path.dirname(__file__)))
 SESSION_COOKIE_HTTPONLY = True
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Heroku's router appends to whatever X-Forwarded-For the client sent. In strict
+# mode one empty or invalid entry makes ipware fall back to the router's address.
+IPWARE_STRICT = False
+
 SESSION_ENGINE = "django.contrib.sessions.backends.cached_db"
 
 DEFAULT_FROM_EMAIL = os.environ.get("FROM_EMAIL", "info@muckrock.com")
@@ -123,7 +127,6 @@ STATIC_URL = (
     else f"https://{AWS_STORAGE_BUCKET_NAME}.s3.amazonaws.com/"
 )
 AWS_QUERYSTRING_AUTH = False
-AWS_S3_SECURE_URLS = True
 AWS_HEADERS = {
     "Expires": "Thu, 31 Dec 2099 20:00:00 GMT",
     "Cache-Control": "max-age=94608000",
@@ -709,7 +712,7 @@ if ENV == "staging" and HEROKU_APP_NAME:
 # Limit CORS support to just API endpoints
 CORS_URLS_REGEX = r"^/api(_v\d)?/.*$"
 # Limit CORS origin to just FOIA machine
-CORS_ORIGIN_REGEX_WHITELIST = (r"^(https?://)?(\w+\.)?foiamachine\.org(:\d+)?$",)
+CORS_ALLOWED_ORIGIN_REGEXES = (r"^(https?://)?(\w+\.)?foiamachine\.org(:\d+)?$",)
 CORS_ALLOW_CREDENTIALS = True
 
 # Django Filter settings
