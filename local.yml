@@ -24,17 +24,15 @@ services:
       - ./.envs/.local/.django
       - ./.envs/.local/.postgres
     command: /start
-    # Squarelet's nginx proxies dev.muckrock.com to whichever container holds
-    # this alias, so a second checkout must set its own.
     networks:
       default:
         aliases:
-          - ${MUCKROCK_ALIAS:-internal.dev.muckrock.com}
-          - ${FOIAMACHINE_ALIAS:-internal.dev.foiamachine.org}
+          - internal.dev.muckrock.com
+          - internal.dev.foiamachine.org
       squarelet_default:
         aliases:
-          - ${MUCKROCK_ALIAS:-internal.dev.muckrock.com}
-          - ${FOIAMACHINE_ALIAS:-internal.dev.foiamachine.org}
+          - internal.dev.muckrock.com
+          - internal.dev.foiamachine.org
 
   muckrock_postgres:
     build:
@@ -94,5 +92,8 @@ services:
       - "/app/node_modules"
 
 networks:
+  # Squarelet's nginx proxies dev.muckrock.com to whichever container holds the
+  # internal.dev.* alias here. A second checkout sets
+  # SQUARELET_NETWORK_EXTERNAL=false in .env to get a private network instead.
   squarelet_default:
-    external: true
+    external: ${SQUARELET_NETWORK_EXTERNAL:-true}
