@@ -1,3 +1,37 @@
-.processing-zendesk-cell input {
-  width: 7rem;
+/*
+ * The page container clips overflow, so the table scrolls itself. Keeping it
+ * shorter than the window below the fixed nav keeps its top and its
+ * horizontal scrollbar on screen together.
+ */
+.processing-table {
+  overflow: auto;
+  max-height: calc(100vh - 6rem);
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--color-white-pure);
+    box-shadow: inset 0 calc(var(--border-width) * -1) var(--color-grey-6);
+  }
+}
+
+.processing-notes-cell {
+  min-width: 12rem;
+
+  form + form,
+  form + a {
+    display: block;
+    margin-top: calc(var(--vr) * 0.5);
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-bottom: calc(var(--vr) * 0.25);
+  }
+
+  textarea[name="note"] {
+    background: var(--color-yellow-light);
+  }
 }
