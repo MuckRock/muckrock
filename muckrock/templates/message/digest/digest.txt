@@ -34,5 +34,6 @@ Following
 
 {% block settings %}
 {% url "acct-settings" as url_acct_settings %}
-Change your digest frequency or disable digests from your account settings ({{base_url}}{% autologin url_acct_settings user %}).</p>
+Change your digest frequency or disable digests from your account settings ({{base_url}}{% autologin url_acct_settings user %}).
+{% include "message/component/do_not_forward.txt" %}
 {% endblock %}

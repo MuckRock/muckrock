@@ -34,4 +34,5 @@ This is the {{attempt|ordinal}} attempt. The payment will be retried up to 3 tim
 
 Sincerely,
 The MuckRock Team
+{% include "message/component/do_not_forward.txt" %}
 {% endblock %}

@@ -42,4 +42,5 @@
 {% block settings %}
 {% url "acct-settings" as url_acct_settings %}
 <p>Change your digest frequency or disable digests from your <a href="{% autologin url_acct_settings user %}">account settings</a>.</p>
+{% include "message/component/do_not_forward.html" %}
 {% endblock %}

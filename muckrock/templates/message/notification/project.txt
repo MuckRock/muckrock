@@ -10,4 +10,5 @@ You can see a list of all you projects here ({% autologin url_proj user %}) or f
 
 Sincerely,
 The MuckRock Team
+{% include "message/component/do_not_forward.txt" %}
 {% endblock %}

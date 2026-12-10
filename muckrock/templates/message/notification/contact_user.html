@@ -4,4 +4,5 @@
   <a href="{{ foia_url|safe }}">{{ foia_title }}</a>
   <p>{{ text|linebreaks }}</p>
   <p>Sincerely,<br/>The MuckRock Team</p>
+{% include "message/component/do_not_forward.html" %}
 {% endblock %}

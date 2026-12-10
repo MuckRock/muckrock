@@ -8,4 +8,5 @@ A MuckRock admin has contacted you about the following request:
 
 Sincerely,
 The MuckRock Team
+{% include "message/component/do_not_forward.txt" %}
 {% endblock %}
