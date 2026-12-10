@@ -27,7 +27,7 @@ import os
 import os.path
 import re
 import sys
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from random import randint
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -608,6 +608,20 @@ def followup_requests():
         len(foia_pks),
         config.FOLLOWUP_SPREAD_MINUTES,
     )
+
+
+@shared_task
+def followup_portal_requests():
+    """Queue tomorrow's portal follow ups at once, the evening before"""
+    run_date = date.today() + timedelta(days=1)
+    if not _followups_enabled(run_date):
+        return
+    foia_pks = list(
+        FOIARequest.objects.get_portal_followup(run_date).values_list("pk", flat=True)
+    )
+    for foia_pk in foia_pks:
+        followup_request.delay(foia_pk, run_date.isoformat())
+    logger.info("Queued %d portal follow ups for %s", len(foia_pks), run_date)
 
 
 @shared_task

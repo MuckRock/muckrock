@@ -143,6 +143,10 @@ class FOIARequestQuerySet(models.QuerySet):
             )
         )
 
+    def get_portal_followup(self, run_date=None):
+        """Get due follow ups that will be sent through a portal"""
+        return self.get_followup(run_date).filter(portal__status="good")
+
     def get_non_portal_followup(self):
         """Get due follow ups that will be sent by email, fax or mail"""
         return self.get_followup().exclude(portal__status="good")
