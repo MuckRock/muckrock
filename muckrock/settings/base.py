@@ -367,6 +367,10 @@ CELERY_BEAT_SCHEDULE = {
             "soft_time_limit": 570,
         },
     },
+    "followup_portal_requests": {
+        "task": "muckrock.foia.tasks.followup_portal_requests",
+        "schedule": crontab(hour=20, minute=30),
+    },
     "embargo_warn": {
         "task": "muckrock.foia.tasks.embargo_warn",
         "schedule": crontab(hour=6, minute=0),
