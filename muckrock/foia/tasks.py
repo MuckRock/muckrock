@@ -581,14 +581,21 @@ def send_fax(comm_id, subject, body, error_count, **kwargs):
     fax.save()
 
 
+def _followups_enabled(run_date):
+    """Check the global and weekend follow up switches for run_date"""
+    # weekday returns 5 for sat and 6 for sun
+    is_weekday = run_date.weekday() < 5
+    return config.ENABLE_FOLLOWUP and (config.ENABLE_WEEKEND_FOLLOWUP or is_weekday)
+
+
 @shared_task
 def followup_requests():
-    """Queue follow ups for all due requests, spread over FOLLOWUP_SPREAD_MINUTES"""
-    # weekday returns 5 for sat and 6 for sun
-    is_weekday = date.today().weekday() < 5
-    if not config.ENABLE_FOLLOWUP or not (config.ENABLE_WEEKEND_FOLLOWUP or is_weekday):
+    """Queue email, fax and mail follow ups, spread over FOLLOWUP_SPREAD_MINUTES"""
+    if not _followups_enabled(date.today()):
         return
-    foia_pks = list(FOIARequest.objects.get_followup().values_list("pk", flat=True))
+    foia_pks = list(
+        FOIARequest.objects.get_non_portal_followup().values_list("pk", flat=True)
+    )
     if not foia_pks:
         return
     # Sending them all at once trips Google's per-recipient rate limit on the

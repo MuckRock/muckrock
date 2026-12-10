@@ -143,6 +143,10 @@ class FOIARequestQuerySet(models.QuerySet):
             )
         )
 
+    def get_non_portal_followup(self):
+        """Get due follow ups that will be sent by email, fax or mail"""
+        return self.get_followup().exclude(portal__status="good")
+
     def get_open(self):
         """Get requests which we are awaiting a response from"""
         return self.filter(status__in=["ack", "processed", "appealing"])
