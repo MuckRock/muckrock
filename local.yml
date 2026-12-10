@@ -27,12 +27,12 @@ services:
     networks:
       default:
         aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
+          - dev.muckrock.com.internal
+          - dev.foiamachine.org.internal
       squarelet_default:
         aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
+          - dev.muckrock.com.internal
+          - dev.foiamachine.org.internal
 
   muckrock_postgres:
     build:
@@ -93,7 +93,7 @@ services:
 
 networks:
   # Squarelet's nginx proxies dev.muckrock.com to whichever container holds the
-  # internal.dev.* alias here. A second checkout sets
+  # dev.*.internal alias here. A second checkout sets
   # SQUARELET_NETWORK_EXTERNAL=false in .env to get a private network instead.
   squarelet_default:
     external: ${SQUARELET_NETWORK_EXTERNAL:-true}
