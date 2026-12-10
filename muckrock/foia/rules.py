@@ -240,7 +240,10 @@ can_view_composer = can_view_composer_child | is_owner_composer | is_staff
 
 can_edit_composer = is_owner_composer | is_staff
 
-add_perm("foia.add_foiarequest", is_authenticated & ~is_blocked_from_filing)
+add_perm(
+    "foia.add_foiarequest",
+    is_authenticated & ~is_blocked_from_filing & ~is_agency_user,
+)
 add_perm("foia.change_foiarequest", can_edit)
 add_perm("foia.view_foiarequest", can_view)
 add_perm("foia.embargo_foiarequest", (can_edit | no_foia) & can_embargo)

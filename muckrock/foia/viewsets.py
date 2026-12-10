@@ -25,7 +25,6 @@ from rest_framework.response import Response
 
 # MuckRock
 from muckrock.agency.models import Agency
-from muckrock.foia.constants import BLOCKED_FROM_FILING_MESSAGE
 from muckrock.foia.exceptions import InsufficientRequestsError
 from muckrock.foia.models import FOIACommunication, FOIAComposer, FOIARequest
 from muckrock.foia.serializers import (
@@ -34,6 +33,7 @@ from muckrock.foia.serializers import (
     FOIARequestSerializer,
     IsOwner,
 )
+from muckrock.foia.utils import filing_blocked_message
 from muckrock.organization.models import Organization
 from muckrock.task.models import ResponseTask
 
@@ -274,9 +274,9 @@ class FOIARequestViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *_args, **_kwargs):
         """Submit new request"""
-        if request.user.profile.blocked_from_filing:
+        if not request.user.has_perm("foia.add_foiarequest"):
             return Response(
-                {"status": BLOCKED_FROM_FILING_MESSAGE},
+                {"status": filing_blocked_message(request.user)},
                 status=http_status.HTTP_403_FORBIDDEN,
             )
 

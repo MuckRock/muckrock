@@ -18,9 +18,9 @@ from muckrock.accounts.forms import BuyRequestForm
 from muckrock.accounts.utils import mini_login
 from muckrock.agency.models import Agency
 from muckrock.core import autocomplete
-from muckrock.foia.constants import BLOCKED_FROM_FILING_MESSAGE
 from muckrock.foia.forms.comms import ContactInfoForm
 from muckrock.foia.models import FOIAComposer
+from muckrock.foia.utils import filing_blocked_message
 
 
 class BaseComposerForm(forms.ModelForm):
@@ -231,9 +231,9 @@ class BaseComposerForm(forms.ModelForm):
         if (
             cleaned_data.get("action") == "submit"
             and self._user.is_authenticated
-            and self._user.profile.blocked_from_filing
+            and not self._user.has_perm("foia.add_foiarequest")
         ):
-            raise forms.ValidationError(BLOCKED_FROM_FILING_MESSAGE)
+            raise forms.ValidationError(filing_blocked_message(self._user))
         return cleaned_data
 
 
