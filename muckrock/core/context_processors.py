@@ -54,7 +54,7 @@ def cache_timeout(request):
 
 
 def givebutter_campaign(request):
-    """Add GiveButter campaign ID and URL to the context"""
+    """Add Givebutter campaign ID and URL to the context"""
     return {
         "givebutter_campaign_id": config.GIVEBUTTER_CAMPAIGN_ID,
         "givebutter_url": config.GIVEBUTTER_URL,

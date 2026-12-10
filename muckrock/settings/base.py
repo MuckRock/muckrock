@@ -770,10 +770,10 @@ CONSTANCE_BACKEND = "constance.backends.database.DatabaseBackend"
 CONSTANCE_SUPERUSER_ONLY = False
 CONSTANCE_CONFIG = OrderedDict(
     [
-        ("GIVEBUTTER_CAMPAIGN_ID", ("g6R32g", "GiveButter Campaign ID")),
+        ("GIVEBUTTER_CAMPAIGN_ID", ("g6R32g", "Givebutter Campaign ID")),
         (
             "GIVEBUTTER_URL",
-            ("https://www.givebutter.org/muckrock/", "GiveButter donation page URL"),
+            ("https://www.givebutter.org/muckrock/", "Givebutter donation page URL"),
         ),
         ("ENABLE_FOLLOWUP", (True, "Enable automated followups")),
         (
