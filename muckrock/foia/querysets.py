@@ -122,12 +122,14 @@ class FOIARequestQuerySet(models.QuerySet):
         """Get all overdue FOIA requests"""
         return self.filter(status__in=["ack", "processed"], date_due__lt=date.today())
 
-    def get_followup(self):
+    def get_followup(self, run_date=None):
         """Get requests that need follow up emails sent"""
+        if run_date is None:
+            run_date = date.today()
         return (
             self.filter(
                 status__in=["ack", "processed"],
-                date_followup__lte=date.today(),
+                date_followup__lte=run_date,
                 disable_autofollowups=False,
             )
             # Exclude requests which should be emailed or faxed,

@@ -604,12 +604,14 @@ def followup_requests():
 
 
 @shared_task
-def followup_request(foia_pk):
-    """Send a follow up for the request if it is still due"""
+def followup_request(foia_pk, run_date=None):
+    """Send a follow up for the request if it is still due on run_date"""
     # The request may have been answered or followed up since it was queued.
     if not config.ENABLE_FOLLOWUP:
         return
-    foia = FOIARequest.objects.get_followup().filter(pk=foia_pk).first()
+    if run_date is not None:
+        run_date = date.fromisoformat(run_date)
+    foia = FOIARequest.objects.get_followup(run_date).filter(pk=foia_pk).first()
     if foia is None:
         return
     try:
