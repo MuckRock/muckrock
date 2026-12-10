@@ -7,7 +7,7 @@ from django.urls import reverse
 import csv
 
 # Third Party
-from smart_open.smart_open_lib import smart_open
+import smart_open
 from thefuzz import fuzz, process
 
 # MuckRock
@@ -25,7 +25,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **kwargs):
         cutoff = kwargs["cutoff"]
-        with smart_open(
+        with smart_open.open(
             f"s3://{settings.AWS_STORAGE_BUCKET_NAME}/agency_duplicates.csv", "w"
         ) as file:
             writer = csv.writer(file)

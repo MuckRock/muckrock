@@ -15,9 +15,8 @@ import hmac
 import itertools
 import os
 import time
-from contextlib import contextmanager
 from datetime import date, datetime
-from io import BytesIO, StringIO
+from io import StringIO
 from unittest.mock import Mock, patch
 
 # Third Party
@@ -612,17 +611,23 @@ class TestDownloadLinks(TestCase):
     DOWNLOAD_2 = "https://www.dropbox.com/scl/fo/ghi/jkl?rlkey=xyz&dl=1"
 
     def setUp(self):
-        self.uploads = {}
-        patch("muckrock.mailgun.utils.smart_open", new=self.fake_smart_open).start()
+        aws = mock_aws()
+        aws.start()
+        self.addCleanup(aws.stop)
+        self.s3 = boto3.client("s3")
+        self.s3.create_bucket(Bucket=settings.AWS_MEDIA_BUCKET_NAME)
         self.storage = patch("muckrock.mailgun.utils.default_storage").start()
         self.addCleanup(patch.stopall)
 
-    @contextmanager
-    def fake_smart_open(self, path, *_args, **_kwargs):
-        """Record what would be written to S3, keeping it only on a clean exit"""
-        buffer = BytesIO()
-        yield buffer
-        self.uploads[path] = buffer.getvalue()
+    @property
+    def uploads(self):
+        """Bodies of the objects in the media bucket, by key"""
+        bucket = settings.AWS_MEDIA_BUCKET_NAME
+        listing = self.s3.list_objects_v2(Bucket=bucket).get("Contents", [])
+        return {
+            obj["Key"]: self.s3.get_object(Bucket=bucket, Key=obj["Key"])["Body"].read()
+            for obj in listing
+        }
 
     def make_comm(self, text=None):
         """Mock communication with the given text"""
@@ -641,6 +646,22 @@ class TestDownloadLinks(TestCase):
         assert list(self.uploads.values()) == [b"zip bytes"]
         comm.attach_file.assert_called_once()
         assert comm.attach_file.call_args.kwargs["name"] == "records.zip"
+
+    def test_uploads_are_public(self):
+        """A downloaded file is public, so the request page can link to it"""
+        comm = self.make_comm()
+        with requests_mock.Mocker() as mock_requests:
+            mock_requests.get(self.DOWNLOAD, content=b"zip bytes")
+            download_links(comm)
+        (key,) = self.uploads
+        acl = self.s3.get_object_acl(Bucket=settings.AWS_MEDIA_BUCKET_NAME, Key=key)
+        assert {
+            "Grantee": {
+                "Type": "Group",
+                "URI": "http://acs.amazonaws.com/groups/global/AllUsers",
+            },
+            "Permission": "READ",
+        } in acl["Grants"]
 
     def test_content_length_over_cap(self):
         """A Content-Length over the cap is skipped before reading the body"""
@@ -694,7 +715,7 @@ class TestDownloadLinks(TestCase):
         comm = self.make_comm()
         error = ClientError({"Error": {"Code": "AccessDenied"}}, "UploadPart")
         with requests_mock.Mocker() as mock_requests, patch(
-            "muckrock.mailgun.utils.smart_open", side_effect=error
+            "muckrock.mailgun.utils.smart_open.open", side_effect=error
         ):
             mock_requests.get(self.DOWNLOAD, content=b"abc")
             download_links(comm)

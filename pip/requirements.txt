@@ -37,9 +37,7 @@ beautifulsoup4==4.13.4
 billiard==4.2.1
     # via celery
 boto3==1.42.65
-    # via
-    #   -r pip/requirements.in
-    #   smart-open
+    # via -r pip/requirements.in
 botocore==1.42.65
     # via
     #   boto3
@@ -58,7 +56,7 @@ certifi==2026.10.19
     #   sentry-sdk
 cffi==2.1.1
     # via cryptography
-chardet==3.0.3
+chardet==5.2.0
     # via
     #   -r pip/requirements.in
     #   reportlab
@@ -79,7 +77,6 @@ click-repl==0.2.0
 cryptography==50.0.0
     # via
     #   -r pip/requirements.in
-    #   google-auth
     #   pyjwt
 cssselect==0.9.2
     # via premailer
@@ -155,14 +152,12 @@ django-ipware==9.0.1
     # via -r pip/requirements.in
 django-localflavor==3.1
     # via -r pip/requirements.in
-django-mathfilters==0.4.0
-    # via -r pip/requirements.in
 django-phonenumber-field==6.0.0
     # via -r pip/requirements.in
 django-premailer==0.2.0
     # via -r pip/requirements.in
 django-redis==7.0.0
-    # via python-redis-lock
+    # via -r pip/requirements.in
 django-reversion==6.1.0
     # via -r pip/requirements.in
 django-robots==6.1
@@ -190,7 +185,7 @@ drf-spectacular==0.27.2
     # via -r pip/requirements.in
 easy-thumbnails==2.10.1
     # via -r pip/requirements.in
-emoji==0.6.0
+emoji==2.16.0
     # via -r pip/requirements.in
 executing==2.2.0
     # via stack-data
@@ -204,31 +199,10 @@ frozenlist==1.4.0
     # via
     #   aiohttp
     #   aiosignal
-furl==1.0.1
+furl==2.1.4
     # via -r pip/requirements.in
 future==0.18.3
     # via python-documentcloud
-google-api-core==2.30.0
-    # via
-    #   google-cloud-core
-    #   google-cloud-storage
-google-auth==2.48.0
-    # via
-    #   google-api-core
-    #   google-cloud-core
-    #   google-cloud-storage
-google-cloud-core==2.5.0
-    # via google-cloud-storage
-google-cloud-storage==3.9.0
-    # via smart-open
-google-crc32c==1.8.0
-    # via
-    #   google-cloud-storage
-    #   google-resumable-media
-google-resumable-media==2.8.0
-    # via google-cloud-storage
-googleapis-common-protos==1.72.0
-    # via google-api-core
 govqa @ git+https://github.com/MuckRock/govqa-py@84d08f5bfbb7a7ed163dc7a36951fdf9c3760183
     # via -r pip/requirements.in
 gunicorn==23.0.0
@@ -325,14 +299,8 @@ propcache==0.4.1
     # via
     #   aiohttp
     #   yarl
-proto-plus==1.27.1
-    # via google-api-core
 protobuf==6.33.5
-    # via
-    #   google-api-core
-    #   googleapis-common-protos
-    #   logzio-python-handler
-    #   proto-plus
+    # via logzio-python-handler
 psutil==5.7.2
     # via scout-apm
 psycopg2-binary==2.9.10
@@ -341,12 +309,6 @@ ptyprocess==0.6.0
     # via pexpect
 pure-eval==0.2.3
     # via stack-data
-pyasn1==0.6.5
-    # via
-    #   pyasn1-modules
-    #   rsa
-pyasn1-modules==0.4.1
-    # via google-auth
 pycparser==2.20
     # via cffi
 pydantic==2.11.10
@@ -375,8 +337,6 @@ python-documentcloud==4.8.1
     # via -r pip/requirements.in
 python-ipware==5.0.1
     # via django-ipware
-python-redis-lock[django]==3.7.0
-    # via -r pip/requirements.in
 python-squarelet==0.3.0
     # via python-documentcloud
 python-stdnum==1.13
@@ -401,7 +361,6 @@ redis==6.4.0
     #   -r pip/requirements.in
     #   django-redis
     #   kombu
-    #   python-redis-lock
 referencing==0.34.0
     # via
     #   jsonschema
@@ -414,15 +373,12 @@ requests[security]==2.33.1
     # via
     #   -r pip/requirements.in
     #   django-anymail
-    #   google-api-core
-    #   google-cloud-storage
     #   logzio-python-handler
     #   premailer
     #   python-documentcloud
     #   python-squarelet
     #   requests-oauthlib
     #   scrapelib
-    #   smart-open
     #   social-auth-core
     #   stripe
     #   tiktoken
@@ -433,8 +389,6 @@ rpds-py==0.18.0
     # via
     #   jsonschema
     #   referencing
-rsa==4.7
-    # via google-auth
 rules==3.5
     # via -r pip/requirements.in
 s3transfer==0.16.0
@@ -453,7 +407,7 @@ six==1.17.0
     #   orderedmultidict
     #   python-dateutil
     #   zenpy
-smart-open==1.10.0
+smart-open==10.0.3
     # via -r pip/requirements.in
 smartypants==1.8.6
     # via -r pip/requirements.in
@@ -524,6 +478,7 @@ wrapt==1.17.2
     # via
     #   deprecated
     #   scout-apm
+    #   smart-open
 yarl==1.25.1
     # via aiohttp
 zenpy==2.0.47

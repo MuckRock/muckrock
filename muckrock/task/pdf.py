@@ -234,7 +234,7 @@ class MailPDF(PDF):
             num_msgs=num_msgs,
         )
         # remove emoji's, as they break pdf rendering
-        msg_body = emoji.get_emoji_regexp().sub("", msg_body)
+        msg_body = emoji.replace_emoji(msg_body, "")
         self.multi_cell(0, 13, msg_body.rstrip(), 0, "L")
 
     def _extra_header(self, text):

@@ -5,6 +5,7 @@ Tests for the FOIACommunication model
 # Django
 from django import test
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.mail import EmailMessage
 
 # Standard Library
 import logging
@@ -73,6 +74,15 @@ class TestCommunication(test.TestCase):
         assert foia_file.title == "doc"
         assert foia_file.ffile.file.name == "doc.pdf"
         assert foia_file.ffile.read() == b"More contents"
+
+    def test_attach_files_to_email_decodes_windows_1252_text(self):
+        """A short Windows-1252 text file is attached to the email as readable text"""
+        comm = FOIACommunicationFactory()
+        text = "Fee: £25 – paid\n"
+        comm.attach_file(content=text.encode("cp1252"), name="fee.txt")
+        msg = EmailMessage()
+        comm.attach_files_to_email(msg)
+        assert msg.attachments[0][1] == text
 
     def test_orphan_error(self):
         """Orphans should raise an error"""

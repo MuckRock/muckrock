@@ -44,6 +44,19 @@ class PDFTests(TestCase):
         assert files == []
         assert isinstance(mail, MailCommunication)
 
+    def test_strips_emoji_from_the_letter(self):
+        """Emoji are dropped from the letter and the text around them kept"""
+        emoji = "\U0001f389\U0001f44d\U0001f3fd"
+        communication = FOIACommunicationFactory(
+            communication=f"Thanks for the records {emoji} see you"
+        )
+        pdf = LobPDF(communication, "n", False, 0)
+        prepared_pdf, _, _, _ = pdf.prepare()
+        text = PdfReader(prepared_pdf).pages[0].extract_text()
+        assert "Thanks for the records" in text
+        assert "see you" in text
+        assert "\U0001f389" not in text
+
     def test_truncates_an_over_limit_letter_with_a_matching_page_total(self):
         """A letter over the page limit is cut, and its footer counts the kept pages"""
         communication = FOIACommunicationFactory(
