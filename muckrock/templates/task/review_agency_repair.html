@@ -72,6 +72,9 @@
         {% endif %}
       </td>
       <td>
+        {% if repair.contact_only %}
+          Primary contact changed &middot; no requests moved or resent
+        {% else %}
         {% with comms=repair.communications.all %}
           {% if comms %}
             {# The requests touched, opened to what was sent on each #}
@@ -99,6 +102,7 @@
             {% endif %}
           {% endif %}
         {% endwith %}
+        {% endif %}
         {% if repair.shown_skipped %}
           {# Still blocked: this is what the task has left #}
           <details class="review-agency-followups">
@@ -113,7 +117,7 @@
             </ul>
           </details>
         {% endif %}
-        {% if repair.agency_info_updated %}<div>Agency contact updated</div>{% endif %}
+        {% if repair.agency_info_updated and not repair.contact_only %}<div>Agency contact updated</div>{% endif %}
       </td>
     </tr>
   </tbody>
