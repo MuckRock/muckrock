@@ -230,7 +230,7 @@
                                         {% if user %}<p>This email was sent to <a href="mailto:{{user.email}}">{{user.email}}</a>.</p>{% endif %}
                                         <p>Add <a href="mailto:{{ settings.DEFAULT_FROM_EMAIL }}">{{ settings.DEFAULT_FROM_EMAIL }}</a> to your address book to prevent our emails from being marked as spam.</p>
                                         <p>{{ settings.ADDRESS_NAME }}, {{ settings.ADDRESS_STREET}}, {{ settings.ADDRESS_CITY }}, {{ settings.ADDRESS_STATE }} {{ settings.ADDRESS_ZIP }}</p>
-                                        <p><strong>Be careful forwarding this email.</strong> It may contain links that sign you in to your MuckRock account.</p>
+                                        {% block forward_warning %}<p><strong>Be careful forwarding this email.</strong> It may contain links that sign you in to your MuckRock account.</p>{% endblock %}
                                     </div>
                                 </div>
                             </td>
