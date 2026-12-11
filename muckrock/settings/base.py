@@ -306,6 +306,7 @@ INSTALLED_APPS = (
     "muckrock.portal",
     "muckrock.crowdsource",
     "muckrock.gethelp",
+    "muckrock.mcp_server",
     "daily_active_users",
     "actstream",
     "simple_history",
@@ -645,6 +646,17 @@ SIMPLE_JWT = {
     "AUDIENCE": ["muckrock"],
     "USER_ID_FIELD": "profile__uuid",
 }
+
+# MCP server (muckrock/asgi_mcp.py), which runs as its own Heroku app
+MCP_RESOURCE_URL = os.environ.get("MCP_RESOURCE_URL", "http://localhost:8001/mcp")
+MCP_ALLOWED_HOSTS = os.environ.get(
+    "MCP_ALLOWED_HOSTS", "localhost:*,127.0.0.1:*"
+).split(",")
+MCP_ALLOWED_ORIGINS = [
+    origin for origin in os.environ.get("MCP_ALLOWED_ORIGINS", "").split(",") if origin
+]
+# Each thread can hold a Postgres connection, per uvicorn worker
+MCP_THREAD_LIMIT = int(os.environ.get("MCP_THREAD_LIMIT", 8))
 
 
 # handle preview deploys

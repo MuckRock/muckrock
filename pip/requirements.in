@@ -46,6 +46,7 @@ ipython # better python shell
 lob-python # sending mail via lob.com
 logzio-python-handler # For logging API requests
 markdown # Used for rendering Markdown, obviously!
+mcp>=2.3 # MCP server; muckrock/mcp_server uses the 2.x API
 micawber # Used for embeds in assignments
 multidict>6.4
 nh3 # Used to sanitize any HTML we're rendering
@@ -73,4 +74,5 @@ sorl-thumbnail # used for squarlet avatars
 stripe # Stripe payment processor integration
 thefuzz # fuzzy string matching for agency import and dedupe
 tiktoken # Used by gloo
+uvicorn # ASGI server for the MCP app
 zenpy # library for zendesk API
