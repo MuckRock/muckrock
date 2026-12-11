@@ -311,9 +311,9 @@ pure-eval==0.2.3
     # via stack-data
 pycparser==2.20
     # via cffi
-pydantic==2.11.10
+pydantic==2.14.4
     # via -r pip/requirements.in
-pydantic-core==2.33.2
+pydantic-core==2.50.5
     # via pydantic
 pygments==2.20.0
     # via ipython
@@ -439,7 +439,7 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
-typing-extensions==4.12.2
+typing-extensions==4.16.0
     # via
     #   aiohttp
     #   aiosignal
@@ -449,7 +449,7 @@ typing-extensions==4.12.2
     #   pydantic-core
     #   stripe
     #   typing-inspection
-typing-inspection==0.4.2
+typing-inspection==0.4.5
     # via pydantic
 tzdata==2025.3
     # via kombu
