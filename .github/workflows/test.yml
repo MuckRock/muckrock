@@ -46,6 +46,11 @@ jobs:
           pip install -r requirements.txt
           pip install -r pip/dev-requirements.txt
 
+      - name: Debug decimal
+        run: |
+          python -c "import _decimal; print('_decimal ok', _decimal.__libmpdec_version__)"
+          pip show astroid pylint | grep -E "Name|Version"
+
       - name: Lint
         run: pylint muckrock
 
