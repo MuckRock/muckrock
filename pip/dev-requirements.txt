@@ -171,7 +171,7 @@ pickleshare==0.7.5
     # via
     #   -c pip/requirements.txt
     #   ipython
-pip-api==0.0.34
+pip-api==0.0.35
     # via pip-audit
 pip-audit==2.7.3
     # via -r pip/dev-requirements.in
