@@ -23,6 +23,7 @@ env:
 jobs:
   check:
     runs-on: ubuntu-latest
+    container: python:3.15
 
     services:
       redis:
@@ -36,10 +37,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: "pip" # caching pip dependencies
 
       - name: Install
         run: |
@@ -107,7 +104,7 @@ jobs:
       - name: Install Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.15"
           cache: "pip" # caching pip dependencies
 
       - name: Install requirements

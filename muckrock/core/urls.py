@@ -237,7 +237,6 @@ if settings.DEBUG:
         ),
         re_path(r"^500/$", TemplateView.as_view(template_name="500.html")),
         re_path(r"^404/$", TemplateView.as_view(template_name="404.html")),
-        # re_path(r"^silk/", include("silk.urls", namespace="silk")),
     ]
 
 # If ENABLE_API_V1 is False, then this won't work.
