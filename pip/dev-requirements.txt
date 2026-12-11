@@ -103,7 +103,7 @@ idna==3.20
     #   requests
 iniconfig==2.1.0
     # via pytest
-ipdb==0.13.9
+ipdb==0.13.13
     # via -r pip/dev-requirements.in
 ipython==8.10.0
     # via
@@ -128,7 +128,7 @@ license-expression==30.4.4
     # via cyclonedx-python-lib
 markdown-it-py==4.0.0
     # via rich
-markupsafe==3.0.3
+markupsafe==3.0.4
     # via
     #   jinja2
     #   werkzeug
@@ -242,7 +242,7 @@ python-dateutil==2.9.0
     #   moto
 pytokens==0.4.1
     # via black
-pyyaml==6.0.1
+pyyaml==6.0.4
     # via
     #   -c pip/requirements.txt
     #   moto
@@ -285,9 +285,7 @@ stack-data==0.6.3
 termcolor==3.1.0
     # via pytest-sugar
 toml==0.10.2
-    # via
-    #   ipdb
-    #   pip-audit
+    # via pip-audit
 tomlkit==0.11.4
     # via pylint
 traitlets==5.14.3

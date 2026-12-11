@@ -136,7 +136,7 @@ django-cors-headers==4.9.0
     # via -r pip/requirements.in
 django-debug-toolbar==6.2.0
     # via -r pip/requirements.in
-django-email-bandit==1.2.0
+django-email-bandit==1.6
     # via -r pip/requirements.in
 django-extensions==4.1
     # via -r pip/requirements.in
@@ -170,7 +170,7 @@ django-taggit==6.1.0
     # via -r pip/requirements.in
 django-vite==3.0.4
     # via -r pip/requirements.in
-django-watson==1.5.5
+django-watson==1.6.3
     # via -r pip/requirements.in
 djangorestframework==3.18.3
     # via
@@ -235,7 +235,7 @@ lob-python==5.2.1
     # via -r pip/requirements.in
 logzio-python-handler==4.1.9
     # via -r pip/requirements.in
-lxml==6.1.0
+lxml==6.2.1
     # via
     #   govqa
     #   micawber
@@ -299,7 +299,7 @@ propcache==0.4.1
     #   yarl
 protobuf==6.33.5
     # via logzio-python-handler
-psutil==5.7.2
+psutil==5.9.8
     # via scout-apm
 psycopg2-binary==2.9.13
     # via -r pip/requirements.in
@@ -343,12 +343,12 @@ python3-openid==3.2.0
     # via social-auth-core
 pytz==2024.2
     # via zenpy
-pyyaml==6.0.1
+pyyaml==6.0.4
     # via
     #   drf-spectacular
     #   pymdown-extensions
     #   python-documentcloud
-rapidfuzz==3.14.3
+rapidfuzz==3.14.7
     # via thefuzz
 ratelimit==2.2.1
     # via
@@ -363,7 +363,7 @@ referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-regex==2023.12.25
+regex==2026.12.10
     # via tiktoken
 reportlab==4.4.1
     # via -r pip/requirements.in
@@ -475,5 +475,5 @@ wrapt==1.17.2
     #   smart-open
 yarl==1.25.1
     # via aiohttp
-zenpy==2.0.47
+zenpy==2.0.57
     # via -r pip/requirements.in
