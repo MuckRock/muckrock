@@ -235,7 +235,7 @@ lob-python==5.2.1
     # via -r pip/requirements.in
 logzio-python-handler==4.1.9
     # via -r pip/requirements.in
-lxml==5.3.0
+lxml==6.1.0
     # via
     #   govqa
     #   micawber
@@ -319,7 +319,7 @@ pyjwt[crypto]==2.15.1
     # via
     #   djangorestframework-simplejwt
     #   social-auth-core
-pymdown-extensions==10.21
+pymdown-extensions==11.0.1
     # via -r pip/requirements.in
 pypdf==6.21.4
     # via -r pip/requirements.in
@@ -417,7 +417,7 @@ social-auth-core==4.8.5
     #   social-auth-app-django
 sorl-thumbnail==12.11.0
     # via -r pip/requirements.in
-soupsieve==3.0.4
+soupsieve==4.0
     # via beautifulsoup4
 sqlparse==0.6.0
     # via

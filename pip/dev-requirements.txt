@@ -91,7 +91,7 @@ factory-boy==3.3.3
     # via -r pip/dev-requirements.in
 faker==40.69.0
     # via factory-boy
-filelock==3.25.1
+filelock==4.3.0
     # via cachecontrol
 freezegun==1.5.5
     # via -r pip/dev-requirements.in
