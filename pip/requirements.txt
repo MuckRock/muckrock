@@ -6,7 +6,7 @@
 #
 aiohappyeyeballs==2.6.1
     # via aiohttp
-aiohttp==3.14.4
+aiohttp==3.14.5
     # via -r pip/requirements.in
 aiosignal==1.4.0
     # via aiohttp
@@ -90,8 +90,6 @@ defusedxml==0.7.1
     # via
     #   python3-openid
     #   social-auth-core
-deprecated==1.2.14
-    # via pikepdf
 django==5.2.19
     # via
     #   -r pip/requirements.in
@@ -195,7 +193,7 @@ fonttools==4.68.0
     # via fpdf2
 fpdf2==2.9.0
     # via -r pip/requirements.in
-frozenlist==1.4.0
+frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
@@ -279,7 +277,7 @@ phonenumberslite==8.8.2
     # via -r pip/requirements.in
 pickleshare==0.7.5
     # via ipython
-pikepdf==9.5.1
+pikepdf==10.18.3
     # via img2pdf
 pillow==13.0.0
     # via
@@ -303,7 +301,7 @@ protobuf==6.33.5
     # via logzio-python-handler
 psutil==5.7.2
     # via scout-apm
-psycopg2-binary==2.9.10
+psycopg2-binary==2.9.13
     # via -r pip/requirements.in
 ptyprocess==0.6.0
     # via pexpect
@@ -311,9 +309,9 @@ pure-eval==0.2.3
     # via stack-data
 pycparser==2.20
     # via cffi
-pydantic==2.11.10
+pydantic==2.14.0
     # via -r pip/requirements.in
-pydantic-core==2.33.2
+pydantic-core==2.50.0
     # via pydantic
 pygments==2.20.0
     # via ipython
@@ -337,7 +335,7 @@ python-documentcloud==4.8.1
     # via -r pip/requirements.in
 python-ipware==5.0.1
     # via django-ipware
-python-squarelet==0.3.0
+python-squarelet==0.6.1
     # via python-documentcloud
 python-stdnum==1.13
     # via django-localflavor
@@ -431,7 +429,7 @@ stripe==8.11.0
     # via -r pip/requirements.in
 thefuzz==0.22.1
     # via -r pip/requirements.in
-tiktoken==0.12.0
+tiktoken==0.14.0
     # via -r pip/requirements.in
 token-bucket==0.4.0
     # via python-documentcloud
@@ -439,7 +437,7 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
-typing-extensions==4.12.2
+typing-extensions==4.16.0
     # via
     #   aiohttp
     #   aiosignal
@@ -449,7 +447,7 @@ typing-extensions==4.12.2
     #   pydantic-core
     #   stripe
     #   typing-inspection
-typing-inspection==0.4.2
+typing-inspection==0.4.5
     # via pydantic
 tzdata==2025.3
     # via kombu
@@ -476,7 +474,6 @@ wcwidth==0.1.7
     # via prompt-toolkit
 wrapt==1.17.2
     # via
-    #   deprecated
     #   scout-apm
     #   smart-open
 yarl==1.25.1

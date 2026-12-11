@@ -16,4 +16,3 @@ pytest-sugar # Used for testing
 six>=1.17.0 # Required for packages with Python 2 compatibility support
 requests-mock # Mock for http requests
 black # code formatter
-django-silk # profiler

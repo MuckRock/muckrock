@@ -14,8 +14,6 @@ asttokens==3.0.0
     # via
     #   -c pip/requirements.txt
     #   stack-data
-autopep8==1.5.4
-    # via django-silk
 backcall==0.2.0
     # via
     #   -c pip/requirements.txt
@@ -81,13 +79,10 @@ django==5.2.19
     #   -c pip/requirements.txt
     #   -r pip/dev-requirements.in
     #   django-debug-toolbar
-    #   django-silk
 django-debug-toolbar==6.2.0
     # via
     #   -c pip/requirements.txt
     #   -r pip/dev-requirements.in
-django-silk==4.2.0
-    # via -r pip/dev-requirements.in
 executing==2.2.0
     # via
     #   -c pip/requirements.txt
@@ -100,8 +95,6 @@ filelock==3.25.1
     # via cachecontrol
 freezegun==1.5.5
     # via -r pip/dev-requirements.in
-gprof2dot==2019.11.30
-    # via django-silk
 html5lib==1.1
     # via pip-audit
 idna==3.20
@@ -125,9 +118,7 @@ jedi==0.19.2
     #   -c pip/requirements.txt
     #   ipython
 jinja2==3.1.6
-    # via
-    #   django-silk
-    #   moto
+    # via moto
 jmespath==1.1.0
     # via
     #   -c pip/requirements.txt
@@ -210,8 +201,6 @@ py-partiql-parser==0.6.3
     # via moto
 py-serializable==1.1.2
     # via cyclonedx-python-lib
-pycodestyle==2.6.0
-    # via autopep8
 pycparser==2.20
     # via
     #   -c pip/requirements.txt
@@ -219,7 +208,6 @@ pycparser==2.20
 pygments==2.20.0
     # via
     #   -c pip/requirements.txt
-    #   django-silk
     #   ipython
     #   pytest
     #   rich
@@ -250,15 +238,10 @@ python-dateutil==2.9.0
     # via
     #   -c pip/requirements.txt
     #   botocore
-    #   django-silk
     #   freezegun
     #   moto
 pytokens==0.4.1
     # via black
-pytz==2024.2
-    # via
-    #   -c pip/requirements.txt
-    #   django-silk
 pyyaml==6.0.1
     # via
     #   -c pip/requirements.txt
@@ -268,7 +251,6 @@ requests==2.33.1
     # via
     #   -c pip/requirements.txt
     #   cachecontrol
-    #   django-silk
     #   moto
     #   pip-audit
     #   requests-mock
@@ -296,7 +278,6 @@ sqlparse==0.6.0
     #   -c pip/requirements.txt
     #   django
     #   django-debug-toolbar
-    #   django-silk
 stack-data==0.6.3
     # via
     #   -c pip/requirements.txt
@@ -305,7 +286,6 @@ termcolor==3.1.0
     # via pytest-sugar
 toml==0.10.2
     # via
-    #   autopep8
     #   ipdb
     #   pip-audit
 tomlkit==0.11.4
