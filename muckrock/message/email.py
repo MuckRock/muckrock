@@ -65,6 +65,7 @@ class TemplateEmail(EmailMultiAlternatives):
         """Sets basic context data and allow extra context to be passed in."""
         context = {
             "base_url": "https://www.muckrock.com",
+            "settings": settings,
             "summary": self.summary,
             "subject": self.subject,
             "user": self.user,
