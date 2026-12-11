@@ -13,6 +13,7 @@ from starlette.responses import JSONResponse
 
 # MuckRock
 from muckrock.mcp_server.auth import MuckRockJWTVerifier
+from muckrock.mcp_server.middleware import log_tool_calls
 from muckrock.mcp_server.utils import current_user, db_tool
 
 mcp = MCPServer(
@@ -22,6 +23,7 @@ mcp = MCPServer(
         "records requests."
     ),
     token_verifier=MuckRockJWTVerifier(),
+    middleware=[log_tool_calls],
     auth=AuthSettings(
         issuer_url=settings.SQUARELET_URL,
         resource_server_url=settings.MCP_RESOURCE_URL,
