@@ -29,6 +29,7 @@ from muckrock.communication.models import (
     EmailCommunication,
     EmailError,
     EmailOpen,
+    PortalCommunication,
 )
 from muckrock.portal.models import PORTAL_TYPES
 from muckrock.task.constants import REVIEW_AGENCY_FOLLOWUP
@@ -238,7 +239,12 @@ def agency_channels(agency):
             last_response_datetime=Max(
                 "communications__datetime",
                 filter=Q(communications__response=True),
-            )
+            ),
+            first_portal_activity=Subquery(
+                _portal_activity(foia=OuterRef("pk"))
+                .order_by("sent_datetime")
+                .values("sent_datetime")[:1]
+            ),
         )
     )
 
@@ -290,6 +296,26 @@ def agency_channels(agency):
 # Pinned so a test can assert the roster cost does not grow with channel count.
 # Bump it deliberately, never to make a failing assertion pass.
 agency_channels.__query_count__ = 4
+
+
+def _portal_activity(**foia_filter):
+    """Communications through a portal on some requests
+
+    Any at all means the request is likely filed there already, and a portal
+    move would file it a second time.
+    """
+    return PortalCommunication.objects.filter(
+        **{"communication__%s" % key: value for key, value in foia_filter.items()}
+    )
+
+
+def filed_in_portal(foias):
+    """The pks of the requests likely filed in a portal already"""
+    return set(
+        _portal_activity(foia__in=foias).values_list(
+            "communication__foia_id", flat=True
+        )
+    )
 
 
 def _address_stats(addresses):
@@ -476,6 +502,8 @@ def _serialize_channel(channel):
                 "date_submitted": _isoformat(foia.composer.datetime_submitted),
                 "last_response": _isoformat(foia.last_response_datetime),
                 "url": foia.get_absolute_url(),
+                # Set when a portal move would file the request a second time
+                "first_portal_activity": _isoformat(foia.first_portal_activity),
             }
             for foia in channel.foias
         ],

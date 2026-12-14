@@ -706,6 +706,7 @@ class ReviewAgencyTask(Task):
         resolve=False,
         reply="",
         portal=None,
+        refile_in_portal=False,
     ):
         """Repair one or several of an agency's channels in one pass
 
@@ -721,12 +722,15 @@ class ReviewAgencyTask(Task):
 
         With a portal, the requests move to it instead of to an address, and
         no follow-up is sent: it would go through the portal too, doubling
-        every request's portal work.  An email or snail mail repair leaves the
-        agency's contact info alone; that is change_contact().
+        every request's portal work.  Requests likely filed in a portal already
+        are pointed at it without being filed again, unless refile_in_portal.
+        An email or snail mail repair leaves the agency's contact info alone;
+        that is change_contact().
         """
         # pylint: disable=too-many-arguments,too-many-locals,too-many-branches
         # pylint: disable=too-many-statements,import-outside-toplevel
         # MuckRock
+        from muckrock.task.channels import filed_in_portal
         from muckrock.task.tasks import submit_review_update
 
         channel_pks = [channel.pk for channel in channels]
@@ -757,9 +761,10 @@ class ReviewAgencyTask(Task):
         changed = new_email is not None or bool(snail) or portal is not None
         send_reply = bool(reply) and bool(foia_pks) and changed and portal is None
 
-        resends, skipped = [], []
+        resends, rerouted, skipped = [], [], []
         if portal is not None:
-            resends, skipped = cls._portal_resends(foias)
+            already_filed = set() if refile_in_portal else filed_in_portal(foias)
+            resends, rerouted, skipped = cls._portal_resends(foias, already_filed)
             # A skipped request stays on its channel, so it was not moved
             moved_by_channel.subtract(foia.email_id for foia in skipped)
         requests_updated = len(foias) - len(skipped) if changed else 0
@@ -774,11 +779,12 @@ class ReviewAgencyTask(Task):
                 set(channel_pks),
                 moved_by_channel if changed else {},
                 skipped,
+                rerouted,
             )
             if portal is not None and portal.pk is None:
                 portal.save()
             if portal is not None:
-                cls._move_to_portal(agency, portal, resends)
+                cls._move_to_portal(agency, portal, resends, rerouted)
             elif changed:
                 cls(agency=agency).update_contact(new_email, foias, False, snail)
             moved_uncovered = sum(
@@ -814,7 +820,7 @@ class ReviewAgencyTask(Task):
             if not (
                 requests_updated or portal_changed or (resolve and any(done.values()))
             ):
-                return tasks, skipped, None
+                return tasks, skipped, rerouted, None
 
             repair = ReviewAgencyRepair.objects.create(
                 agency=agency,
@@ -830,6 +836,7 @@ class ReviewAgencyTask(Task):
             repair.tasks.set(tasks)
             repair.communications.set(comm for _foia, comm in resends)
             repair.skipped.set(skipped)
+            repair.rerouted.set(rerouted)
 
             for task_ in tasks:
                 outcome = dict(outcome_base)
@@ -857,7 +864,7 @@ class ReviewAgencyTask(Task):
                     )
                 )
 
-        return tasks, skipped, repair
+        return tasks, skipped, rerouted, repair
 
     @classmethod
     def change_contact(cls, agency, user, *, new_email=None, new_fax=None, snail=False):
@@ -926,41 +933,46 @@ class ReviewAgencyTask(Task):
         return repair
 
     @staticmethod
-    def _portal_resends(foias):
-        """Pair each request with the communication a portal move resends
+    def _portal_resends(foias, already_filed=frozenset()):
+        """Sort a portal move's requests into resends, reroutes and skips
 
-        The request resent is the first one we sent, not the first
-        communication: an agency reply can come first on imported requests.
-        A request with nothing sent is returned as skipped, to be left where
-        it is rather than failing the whole repair.  Decided up front so the
-        repair records only what actually moved.
+        A resend pairs the request with the first communication we sent, not
+        the first communication: an agency reply can come first on imported
+        requests.  A request in already_filed (pks) is rerouted, needing
+        nothing to resend.  Any other request with nothing sent is skipped, to
+        be left where it is rather than failing the whole repair.  Decided up
+        front so the repair records only what actually moved.
         """
-        resends, skipped = [], []
+        resends, rerouted, skipped = [], [], []
         for foia in foias:
+            if foia.pk in already_filed:
+                rerouted.append(foia)
+                continue
             comm = foia.communications.filter(response=False).first()
             if comm is None:
                 skipped.append(foia)
             else:
                 resends.append((foia, comm))
-        return resends, skipped
+        return resends, rerouted, skipped
 
     @staticmethod
-    def _move_to_portal(agency, portal, resends):
+    def _move_to_portal(agency, portal, resends, rerouted=()):
         """Resubmit each request's initial communication through the portal
 
         The same thing as resending each request by hand: an initial
         submission goes through the manual portal path for every portal type,
-        so each request gets its own Portal Task for a staffer to file.  The
-        portal becomes the agency's, which routes its new requests there too.
+        so each request gets its own Portal Task for a staffer to file.  A
+        rerouted request only switches to the portal, keeping its status, so
+        its follow-ups go there.  The portal becomes the agency's, which
+        routes its new requests there too.
         """
         if agency.portal_id != portal.pk:
             agency.portal = portal
             agency.save()
+        for foia in rerouted:
+            _point_at_portal(foia)
         for foia, comm in resends:
-            # update_address() keeps the email for a portal, and the review
-            # queue would count the request as blocked on it again
-            foia.email = None
-            foia.update_address("portal", email=None, fax=None)
+            _point_at_portal(foia)
             foia.submit(comm=comm)
 
     def latest_response(self):
@@ -1052,6 +1064,8 @@ class ReviewAgencyRepair(models.Model):
     )
     # Left on their channel by a portal move, having nothing to resend
     skipped = models.ManyToManyField("foia.FOIARequest", blank=True, related_name="+")
+    # Switched to the portal by a portal move without being filed again
+    rerouted = models.ManyToManyField("foia.FOIARequest", blank=True, related_name="+")
 
     class Meta:
         ordering = ["datetime", "pk"]
@@ -1087,15 +1101,14 @@ class ReviewAgencyRepair(models.Model):
             if task.email_id is None or channel["email"] == task.email.email
         ]
         shown.other_channels = len(self.channels) - len(shown.shown_channels)
-        skipped_pks = {
-            pk
-            for channel in shown.shown_channels
-            for pk in channel.get("requests_skipped", [])
-        }
-        shown.shown_skipped = [
-            foia for foia in self.skipped.all() if foia.pk in skipped_pks
-        ]
+        shown.shown_skipped = shown.shown_requests(self.skipped, "requests_skipped")
+        shown.shown_rerouted = shown.shown_requests(self.rerouted, "requests_rerouted")
         return shown
+
+    def shown_requests(self, requests, key):
+        """The requests a shown_on() copy lists under a snapshot key"""
+        pks = {pk for channel in self.shown_channels for pk in channel.get(key, [])}
+        return [foia for foia in requests.all() if foia.pk in pks]
 
     @property
     def contact_only(self):
@@ -1126,7 +1139,7 @@ class ReviewAgencyRepair(models.Model):
         return self.before.get("portal")
 
     @staticmethod
-    def snapshot(agency, channel_pks, moved_by_channel, skipped=()):
+    def snapshot(agency, channel_pks, moved_by_channel, skipped=(), rerouted=()):
         """What the repaired channels and the primary contacts look like now
 
         Called before update_contact() so it reads the broken state.
@@ -1135,9 +1148,8 @@ class ReviewAgencyRepair(models.Model):
         # MuckRock
         from muckrock.task.channels import agency_channels
 
-        skipped_by_channel = {}
-        for foia in skipped:
-            skipped_by_channel.setdefault(foia.email_id, []).append(foia.pk)
+        skipped_by_channel = _pks_by_channel(skipped)
+        rerouted_by_channel = _pks_by_channel(rerouted)
         channels = [
             {
                 "email": channel.address.email,
@@ -1152,6 +1164,7 @@ class ReviewAgencyRepair(models.Model):
                 "last_confirm": _isoformat(channel.last_confirm),
                 "requests_moved": moved_by_channel.get(channel.address.pk, 0),
                 "requests_skipped": skipped_by_channel.get(channel.address.pk, []),
+                "requests_rerouted": rerouted_by_channel.get(channel.address.pk, []),
             }
             for channel in agency_channels(agency)
             if channel.address.pk in channel_pks
@@ -1222,6 +1235,22 @@ def _unless_current(new, current_ids):
     if new is not None and current_ids == [new.pk]:
         return None
     return new
+
+
+def _pks_by_channel(foias):
+    """Request pks keyed by the email address each is routed to"""
+    by_channel = {}
+    for foia in foias:
+        by_channel.setdefault(foia.email_id, []).append(foia.pk)
+    return by_channel
+
+
+def _point_at_portal(foia):
+    """Route a request to its agency's portal"""
+    # update_address() keeps the email for a portal, and the review queue
+    # would count the request as blocked on it again
+    foia.email = None
+    foia.update_address("portal", email=None, fax=None)
 
 
 class FlaggedTask(Task):

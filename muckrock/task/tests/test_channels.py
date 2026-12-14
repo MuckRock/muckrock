@@ -22,9 +22,14 @@ from muckrock.communication.factories import (
     EmailAddressFactory,
     EmailCommunicationFactory,
 )
-from muckrock.communication.models import EmailAddress, EmailError, EmailOpen
+from muckrock.communication.models import (
+    EmailAddress,
+    EmailError,
+    EmailOpen,
+    PortalCommunication,
+)
 from muckrock.core.factories import AgencyEmailFactory, AgencyFactory
-from muckrock.foia.factories import FOIARequestFactory
+from muckrock.foia.factories import FOIACommunicationFactory, FOIARequestFactory
 from muckrock.portal.models import Portal
 from muckrock.task.channels import (
     STALE_ERROR_DAYS,
@@ -453,6 +458,52 @@ class TestSerializeChannels(TestCase):
         payload = serialize_channels(agency, channels=[])
         assert "mycusthelp.net" in payload["portal_domains"]
         assert payload["portal_domains"] == sorted(payload["portal_domains"])
+
+
+class TestLikelyInPortal(TestCase):
+    """Requests a portal move would file a second time"""
+
+    def setUp(self):
+        self.agency = AgencyFactory(email=None, fax=None)
+        self.address = EmailAddressFactory(email="foia@state.gov", status="error")
+        self.portal = Portal.objects.create(
+            url="https://pal.foia.state.gov", name="State PAL", type="other"
+        )
+
+    def make_foia(self, **kwargs):
+        """An open request stuck on the broken address"""
+        return FOIARequestFactory(
+            agency=self.agency, email=self.address, status="ack", **kwargs
+        )
+
+    def payload_foia(self, foia):
+        """The request's row in the repair payload"""
+        (channel,) = serialize_channels(self.agency)["channels"]
+        return next(row for row in channel["foias"] if row["id"] == foia.pk)
+
+    def add_portal_comm(self, foia, direction, days_ago):
+        """Record a communication through the portal"""
+        PortalCommunication.objects.create(
+            communication=FOIACommunicationFactory(foia=foia),
+            sent_datetime=timezone.now() - timedelta(days=days_ago),
+            portal=self.portal,
+            direction=direction,
+        )
+
+    def test_request_filed_in_a_portal_dates_from_its_first_portal_activity(self):
+        """Filed through the portal, then moved to email by an agency reply"""
+        foia = self.make_foia()
+        self.add_portal_comm(foia, "incoming", days_ago=10)
+        self.add_portal_comm(foia, "outgoing", days_ago=300)
+        row = self.payload_foia(foia)
+        first = timezone.now() - timedelta(days=300)
+        assert row["first_portal_activity"][:10] == first.date().isoformat()
+
+    def test_request_with_no_portal_history_is_not_marked(self):
+        """Only email so far, so a portal move is its first filing there"""
+        foia = self.make_foia()
+        row = self.payload_foia(foia)
+        assert row["first_portal_activity"] is None
 
 
 class TestSerializePortal(TestCase):

@@ -84,10 +84,10 @@
             {# The requests touched, opened to what was sent on each #}
             <details class="review-agency-followups">
               <summary>
-                {{ repair.requests_updated }} request{{ repair.requests_updated|pluralize }} updated
                 {% if repair.portal_display %}
-                  &middot; resubmitted through the portal
+                  {{ comms|length }} request{{ comms|length|pluralize }} resubmitted through the portal
                 {% else %}
+                  {{ repair.requests_updated }} request{{ repair.requests_updated|pluralize }} updated
                   &middot; follow-up sent
                 {% endif %}
               </summary>
@@ -97,7 +97,8 @@
                 {% endfor %}
               </ul>
             </details>
-          {% else %}
+          {% elif not repair.rerouted.all %}
+            {# A move that only rerouted is told by its own list below #}
             {{ repair.requests_updated }} request{{ repair.requests_updated|pluralize }} updated
             {% if repair.portal_display %}
               &middot; resubmitted through the portal
@@ -106,6 +107,19 @@
             {% endif %}
           {% endif %}
         {% endwith %}
+        {% endif %}
+        {% if repair.shown_rerouted %}
+          <details class="review-agency-followups">
+            <summary>
+              {{ repair.shown_rerouted|length }} switched to the portal
+              &middot; already filed there, not resubmitted
+            </summary>
+            <ul>
+              {% for foia in repair.shown_rerouted %}
+                <li><a href="{{ foia.get_absolute_url }}">{{ foia.title }}</a></li>
+              {% endfor %}
+            </ul>
+          </details>
         {% endif %}
         {% if repair.shown_skipped %}
           {# Still blocked: this is what the task has left #}
