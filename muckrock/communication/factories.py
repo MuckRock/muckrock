@@ -33,7 +33,7 @@ class EmailAddressFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = EmailAddress
 
-    email = factory.Faker("email")
+    email = factory.Sequence(lambda n: "email%d@example.com" % n)
     name = factory.Faker("name")
 
 
