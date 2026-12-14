@@ -609,8 +609,9 @@ class ReviewAgencyTask(Task):
         if update_info:
             if is_fax:
                 # The legacy form's fax replaces the primary email too
-                self._demote_primary_emails()
-            self.set_primary_contact(
+                _demote_primary_emails(self.agency)
+            set_primary_contact(
+                self.agency,
                 email=email_or_fax if is_email else None,
                 fax=email_or_fax if is_fax else None,
                 snail=snail,
@@ -638,45 +639,6 @@ class ReviewAgencyTask(Task):
                 foia.fax = None
                 foia.address = self.agency.get_addresses().first()
                 foia.save()
-
-    def set_primary_contact(self, email=None, fax=None, snail=False):
-        """Make email and fax the agency's primaries, each replacing its kind
-
-        Either may be None to leave that kind alone.  Snail mail demotes every
-        primary email and fax.  Demoted links stay on the agency as "none".
-        """
-        # pylint: disable=import-outside-toplevel
-        # MuckRock
-        from muckrock.agency.models import AgencyEmail, AgencyPhone
-
-        if email is not None or snail:
-            self._demote_primary_emails()
-        if fax is not None or snail:
-            self.agency.agencyphone_set.filter(
-                request_type="primary", phone__type="fax"
-            ).update(request_type="none")
-
-        # Promote a link the agency already has rather than adding a second
-        # one for the same address
-        if email is not None:
-            link = self.agency.agencyemail_set.filter(email=email).first()
-            if link is None:
-                link = AgencyEmail(email=email, agency=self.agency)
-            link.request_type = "primary"
-            link.email_type = "to"
-            link.save()
-        if fax is not None:
-            link = self.agency.agencyphone_set.filter(phone=fax).first()
-            if link is None:
-                link = AgencyPhone(phone=fax, agency=self.agency)
-            link.request_type = "primary"
-            link.save()
-
-    def _demote_primary_emails(self):
-        """Leave the agency with no primary email, keeping the links"""
-        self.agency.agencyemail_set.filter(
-            request_type="primary", email_type="to"
-        ).update(request_type="none", email_type="none")
 
     @property
     def repair_outcome(self):
@@ -906,37 +868,47 @@ class ReviewAgencyTask(Task):
         primary emails it replaced and on the agency level task.  Returns the
         recorded repair, or None when the agency already had this contact.
         """
+        old_emails, old_faxes = cls._primary_contact_ids(agency)
         if snail:
             new_email = new_fax = None
-        old_emails = list(
-            agency.agencyemail_set.filter(
-                request_type="primary", email_type="to"
-            ).values_list("email_id", flat=True)
-        )
-        old_faxes = list(
-            agency.agencyphone_set.filter(
-                request_type="primary", phone__type="fax"
-            ).values_list("phone_id", flat=True)
-        )
-        if snail:
-            unchanged = not old_emails and not old_faxes
+            if not old_emails and not old_faxes:
+                return None
         else:
-            unchanged = (new_email is None or old_emails == [new_email.pk]) and (
-                new_fax is None or old_faxes == [new_fax.pk]
-            )
-        if unchanged:
-            return None
-        # Resubmitting the current primary of one kind alongside a new one of
-        # the other must not read as a change to both
-        if new_email is not None and old_emails == [new_email.pk]:
-            new_email = None
-        if new_fax is not None and old_faxes == [new_fax.pk]:
-            new_fax = None
-        replaced = old_emails if snail or new_email is not None else []
+            # Resubmitting the current primary of one kind alongside a new one
+            # of the other must not read as a change to both
+            new_email = _unless_current(new_email, old_emails)
+            new_fax = _unless_current(new_fax, old_faxes)
+            if new_email is None and new_fax is None:
+                return None
 
+        replaced = old_emails if snail or new_email is not None else []
+        return cls._record_contact_change(
+            agency, user, replaced, new_email=new_email, new_fax=new_fax, snail=snail
+        )
+
+    @staticmethod
+    def _primary_contact_ids(agency):
+        """The pks of the agency's primary emails and primary faxes"""
+        emails = agency.agencyemail_set.filter(
+            request_type="primary", email_type="to"
+        ).values_list("email_id", flat=True)
+        faxes = agency.agencyphone_set.filter(
+            request_type="primary", phone__type="fax"
+        ).values_list("phone_id", flat=True)
+        return list(emails), list(faxes)
+
+    @classmethod
+    def _record_contact_change(
+        cls, agency, user, replaced, *, new_email, new_fax, snail
+    ):
+        """Apply a contact change and record it as a repair
+
+        Recorded on the tasks for the replaced primary emails and on the
+        agency level task.
+        """
         with transaction.atomic():
             before = ReviewAgencyRepair.snapshot(agency, set(replaced), {})
-            cls(agency=agency).set_primary_contact(new_email, new_fax, snail)
+            set_primary_contact(agency, new_email, new_fax, snail)
             repair = ReviewAgencyRepair.objects.create(
                 agency=agency,
                 user=user,
@@ -1202,6 +1174,54 @@ class ReviewAgencyRepair(models.Model):
 def _isoformat(value):
     """A datetime for JSON, or None"""
     return value.isoformat() if value is not None else None
+
+
+def set_primary_contact(agency, email=None, fax=None, snail=False):
+    """Make email and fax the agency's primaries, each replacing its kind
+
+    Either may be None to leave that kind alone.  Snail mail demotes every
+    primary email and fax.  Demoted links stay on the agency as "none".
+    """
+    # pylint: disable=import-outside-toplevel
+    # MuckRock
+    from muckrock.agency.models import AgencyEmail, AgencyPhone
+
+    if email is not None or snail:
+        _demote_primary_emails(agency)
+    if fax is not None or snail:
+        agency.agencyphone_set.filter(request_type="primary", phone__type="fax").update(
+            request_type="none"
+        )
+
+    # Promote a link the agency already has rather than adding a second
+    # one for the same address
+    if email is not None:
+        link = agency.agencyemail_set.filter(email=email).first()
+        if link is None:
+            link = AgencyEmail(email=email, agency=agency)
+        link.request_type = "primary"
+        link.email_type = "to"
+        link.save()
+    if fax is not None:
+        link = agency.agencyphone_set.filter(phone=fax).first()
+        if link is None:
+            link = AgencyPhone(phone=fax, agency=agency)
+        link.request_type = "primary"
+        link.save()
+
+
+def _demote_primary_emails(agency):
+    """Leave the agency with no primary email, keeping the links"""
+    agency.agencyemail_set.filter(request_type="primary", email_type="to").update(
+        request_type="none", email_type="none"
+    )
+
+
+def _unless_current(new, current_ids):
+    """A new primary contact, or None when it is already the only primary"""
+    if new is not None and current_ids == [new.pk]:
+        return None
+    return new
 
 
 class FlaggedTask(Task):
