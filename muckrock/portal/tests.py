@@ -307,3 +307,18 @@ class TestFBIPortal(TestCase):
         assert comm.files.count() == 1
         assert comm.files.all()[0].ffile.read() == b"%PDF-1.2 File 1 Content"
         assert comm.responsetask_set.count() == 1
+
+    @patch("muckrock.portal.portals.fbi.portal_task.delay")
+    def test_disable_automation(self, mock_portal_task):
+        """Disabled automation routes incoming mail to a manual portal task"""
+        self.portal.disable_automation = True
+        self.portal.save()
+        comm = FOIACommunicationFactory(
+            subject="eFOIA files available",
+            communication="There are eFOIA files available for you to download.",
+        )
+        self.portal.receive_msg(comm)
+        mock_portal_task.assert_not_called()
+        assert PortalTask.objects.filter(
+            category="i", communication=comm, reason="Automation disabled"
+        ).exists()

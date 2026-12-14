@@ -45,6 +45,13 @@ class FBIPortal(PortalAutoReceiveMixin, ManualPortal):
         """The FBI portal does not use a password"""
         return ""
 
+    def receive_msg(self, comm, **kwargs):
+        """Route to manual review when automation is disabled"""
+        if self.portal.disable_automation:
+            ManualPortal.receive_msg(self, comm, reason="Automation disabled")
+        else:
+            super().receive_msg(comm, **kwargs)
+
     def confirm_open(self, comm):
         """Confirm receipt of request"""
         comm.foia.status = "processed"
