@@ -27,7 +27,7 @@ import os
 import os.path
 import re
 import sys
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from random import randint
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -581,14 +581,21 @@ def send_fax(comm_id, subject, body, error_count, **kwargs):
     fax.save()
 
 
+def _followups_enabled(run_date):
+    """Check the global and weekend follow up switches for run_date"""
+    # weekday returns 5 for sat and 6 for sun
+    is_weekday = run_date.weekday() < 5
+    return config.ENABLE_FOLLOWUP and (config.ENABLE_WEEKEND_FOLLOWUP or is_weekday)
+
+
 @shared_task
 def followup_requests():
-    """Queue follow ups for all due requests, spread over FOLLOWUP_SPREAD_MINUTES"""
-    # weekday returns 5 for sat and 6 for sun
-    is_weekday = date.today().weekday() < 5
-    if not config.ENABLE_FOLLOWUP or not (config.ENABLE_WEEKEND_FOLLOWUP or is_weekday):
+    """Queue email, fax and mail follow ups, spread over FOLLOWUP_SPREAD_MINUTES"""
+    if not _followups_enabled(date.today()):
         return
-    foia_pks = list(FOIARequest.objects.get_followup().values_list("pk", flat=True))
+    foia_pks = list(
+        FOIARequest.objects.get_non_portal_followup().values_list("pk", flat=True)
+    )
     if not foia_pks:
         return
     # Sending them all at once trips Google's per-recipient rate limit on the
@@ -604,12 +611,28 @@ def followup_requests():
 
 
 @shared_task
-def followup_request(foia_pk):
-    """Send a follow up for the request if it is still due"""
+def followup_portal_requests():
+    """Queue tomorrow's portal follow ups at once, the evening before"""
+    run_date = date.today() + timedelta(days=1)
+    if not _followups_enabled(run_date):
+        return
+    foia_pks = list(
+        FOIARequest.objects.get_portal_followup(run_date).values_list("pk", flat=True)
+    )
+    for foia_pk in foia_pks:
+        followup_request.delay(foia_pk, run_date.isoformat())
+    logger.info("Queued %d portal follow ups for %s", len(foia_pks), run_date)
+
+
+@shared_task
+def followup_request(foia_pk, run_date=None):
+    """Send a follow up for the request if it is still due on run_date"""
     # The request may have been answered or followed up since it was queued.
     if not config.ENABLE_FOLLOWUP:
         return
-    foia = FOIARequest.objects.get_followup().filter(pk=foia_pk).first()
+    if run_date is not None:
+        run_date = date.fromisoformat(run_date)
+    foia = FOIARequest.objects.get_followup(run_date).filter(pk=foia_pk).first()
     if foia is None:
         return
     try:
