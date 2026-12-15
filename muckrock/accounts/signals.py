@@ -8,6 +8,7 @@ from django.dispatch import receiver
 import logging
 
 # MuckRock
+from muckrock.accounts.models import Profile
 from muckrock.accounts.stats_api.models import UserStats
 
 logger = logging.getLogger(__name__)
@@ -40,10 +41,12 @@ def log_agency_user_login(sender, request, user, **kwargs):
     record of who was signed in as the agency and from where.
     """
     # pylint: disable=unused-argument
-    # Users made outside the Squarelet login, such as by createsuperuser, have
-    # no profile; raising here would fail their login.
-    profile = getattr(user, "profile", None)
-    if profile is None or not profile.is_agency_user:
+    profile = (
+        Profile.objects.filter(user=user, agency__isnull=False)
+        .select_related("agency")
+        .first()
+    )
+    if profile is None:
         return
     if request is None:
         meta, path = {}, None
