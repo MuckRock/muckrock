@@ -309,9 +309,9 @@ pure-eval==0.2.3
     # via stack-data
 pycparser==2.20
     # via cffi
-pydantic==2.14.0
+pydantic==2.14.4
     # via -r pip/requirements.in
-pydantic-core==2.50.0
+pydantic-core==2.50.5
     # via pydantic
 pygments==2.20.0
     # via ipython
