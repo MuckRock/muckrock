@@ -74,7 +74,7 @@ defusedxml==0.7.1
     #   py-serializable
 dill==0.4.0
     # via pylint
-django==5.2.19
+django==5.2.20
     # via
     #   -c pip/requirements.txt
     #   -r pip/dev-requirements.in
