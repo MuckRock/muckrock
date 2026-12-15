@@ -169,3 +169,8 @@ MuckRock uses [watson][watson] for search. The index should stay updated. If a n
 [watson]: https://github.com/etianen/django-watson
 [documentcloudfrontend]: https://github.com/MuckRock/documentcloud-frontend
 [documentcloud]: https://github.com/MuckRock/documentcloud
+
+
+## Dependency management
+
+Python dependencies are compiled with pip-tools and managed through invoke tasks. [pip/README.md](pip/README.md) covers `inv pip-compile`, upgrading packages, `inv pip-audit`, and pinning rules.

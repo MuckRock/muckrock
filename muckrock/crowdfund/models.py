@@ -286,11 +286,9 @@ class CrowdfundPayment(models.Model):
     )
 
     def __str__(self):
-        return "Payment of $%.2f by %s on %s for %s" % (
-            self.amount,
-            self.user,
-            self.date.date(),
-            self.crowdfund.get_crowdfund_object(),
+        return (
+            f"Payment of ${self.amount:.2f} by {self.user} on {self.date.date()} "
+            f"for {self.crowdfund.get_crowdfund_object()}"
         )
 
 

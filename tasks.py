@@ -272,7 +272,19 @@ def pip_compile(c, upgrade=False, package=None):
         )
     )
 
-
+@task(name="pip-audit")
+def pip_audit(c):
+    """Run pip-audit on the requirements and dev requirements"""
+    audit = "pip-audit --no-deps --cache-dir /tmp/pip-audit-cache -r"
+    # Audit every file, but fail if any of them has findings
+    cmd = (
+        "sh -c 'rc=0; "
+        f"{audit} pip/requirements.txt || rc=1; "
+        f"{audit} pip/dev-requirements.txt || rc=1; "
+        "exit $rc'"
+    )
+    c.run(DJANGO_RUN_USER.format(cmd=cmd))
+        
 @task
 def build(c):
     """Build the docker images"""

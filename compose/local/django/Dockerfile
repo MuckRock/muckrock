@@ -1,5 +1,5 @@
 # # syntax = docker/dockerfile:experimental
-FROM python:3.12
+FROM python:3.15
 
 ENV PYTHONUNBUFFERED 1
 

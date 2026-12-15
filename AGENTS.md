@@ -116,6 +116,8 @@ inv pylint
 
 ### Dependency Management
 
+See [pip/README.md](pip/README.md) for details and pinning rules.
+
 ```bash
 # Update requirements.txt from .in files
 inv pip-compile
@@ -123,8 +125,12 @@ inv pip-compile
 # Upgrade all dependencies
 inv pip-compile --upgrade
 
-# Upgrade specific package
-inv pip-compile --package <package-name>
+# Upgrade specific packages
+inv pip-compile --package lxml
+inv pip-compile --package "lxml --upgrade-package soupsieve"
+
+# Check requirements for known vulnerabilities
+inv pip-audit
 
 # After updating requirements
 inv build
