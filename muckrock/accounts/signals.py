@@ -54,12 +54,13 @@ def log_agency_user_login(sender, request, user, **kwargs):
         meta, path = request.META, request.path
     logger.info(
         "Agency user login: user=%s (%s) agency=%s (%s) path=%s "
-        "forwarded_for=%s remote_addr=%s user_agent=%s",
+        "cf_connecting_ip=%s forwarded_for=%s remote_addr=%s user_agent=%s",
         user.username,
         user.pk,
         profile.agency.name,
         profile.agency_id,
         path,
+        meta.get("HTTP_CF_CONNECTING_IP"),
         meta.get("HTTP_X_FORWARDED_FOR"),
         meta.get("REMOTE_ADDR"),
         meta.get("HTTP_USER_AGENT"),

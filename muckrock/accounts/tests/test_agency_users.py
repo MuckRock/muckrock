@@ -35,6 +35,7 @@ class TestAgencyUserLoginLog(TestCase):
         with self.assertLogs(self.logger_name, "INFO") as logs:
             self.client.get(
                 f"{link.path}?{link.query}",
+                HTTP_CF_CONNECTING_IP="198.51.100.4",
                 HTTP_X_FORWARDED_FOR="203.0.113.7, 10.0.0.1",
                 HTTP_USER_AGENT="Test Browser",
             )
@@ -44,6 +45,7 @@ class TestAgencyUserLoginLog(TestCase):
         assert "Agency user login" in output
         assert f"user={agency_user.username} ({agency_user.pk})" in output
         assert f"agency={agency.name} ({agency.pk})" in output
+        assert "cf_connecting_ip=198.51.100.4 " in output
         assert "forwarded_for=203.0.113.7, 10.0.0.1 " in output
         assert "user_agent=Test Browser" in output
 
