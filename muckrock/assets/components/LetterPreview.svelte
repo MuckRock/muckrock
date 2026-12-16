@@ -13,16 +13,18 @@
   let language = $state(null);
   let docs = $state("");
   let edited = $state(false);
+  let noProxy = $state(false);
   let selected = $state("");
   let confirming = $state(false);
   let editButton = $state();
   let warning = $state();
 
-  /** Show the letter for this template language, requester's text and edited state. */
+  /** Show the letter for this template language, the requester's text, and their choices. */
   export function update(next) {
     language = next.language;
     docs = next.docs;
     edited = next.edited;
+    noProxy = next.noProxy;
     if (edited) {
       confirming = false;
     }
@@ -32,22 +34,19 @@
   let agencies = $derived(groups.flatMap((group) => group.agencies));
   let agency = $derived(agencies.find((candidate) => String(candidate.id) === selected) ?? agencies[0]);
   let descriptions = $derived(Object.fromEntries((language?.tags ?? []).map((tag) => [tag.name, tag.description])));
-  let template = $derived.by(() => {
-    if (!language) {
-      return null;
-    }
-    const templateId = agency ? agency.template : language.editable;
-    return language.templates.find((candidate) => candidate.id === templateId) ?? null;
-  });
+  let proxied = $derived(!!agency?.no_proxy_values && !noProxy);
   let parts = $derived.by(() => {
-    const values = agency?.values ?? {};
+    if (!agency) {
+      return [];
+    }
+    const values = proxied ? agency.values : { ...agency.values, ...agency.no_proxy_values };
     if (edited) {
       return fillLetter(docs, docs, values);
     }
+    const template = language.templates.find((candidate) => candidate.id === agency.template);
     return template ? fillLetter(template.text, docs, values) : [];
   });
-  let waiting = $derived(parts.some((part) => part.kind === "tag"));
-  let canEdit = $derived(!edited && language?.editable != null);
+  let canEdit = $derived(!edited && !!agency && language.editable != null);
   let otherTemplates = $derived(
     groups
       .map((group) => group.template)
@@ -119,6 +118,8 @@
     <div class="letter-preview__letter">{#each parts as part, index (index)}<span class={partClass(part)} title={partTitle(part)}>{part.text || EMPTY_DOCS}</span>{/each}</div>
   {:else if !language}
     <p class="letter-preview__note">Loading the letter…</p>
+  {:else if !agencies.length}
+    <p class="letter-preview__note">Choose an agency to see the letter it gets.</p>
   {/if}
 
   {#if edited}
@@ -126,16 +127,15 @@
       You’ve edited the template language, so every agency gets your version, with the placeholders in
       &#123; brackets &#125; filled in for each.
     </p>
-  {:else if !agencies.length}
-    <p class="letter-preview__note">Choose agencies to see the letter each one gets.</p>
   {:else if groups.length > 1}
     <p class="letter-preview__note">
       These agencies get different letters, each from the template for its jurisdiction.
     </p>
   {/if}
-  {#if waiting && agencies.length}
+  {#if proxied}
     <p class="letter-preview__note">
-      Placeholders with a dashed outline are filled in when the request is filed.
+      {agency.name} only answers requests from state residents, so one of our volunteer filers sends it
+      for you.
     </p>
   {/if}
 

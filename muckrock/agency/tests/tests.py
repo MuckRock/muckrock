@@ -284,7 +284,9 @@ class TestAgencyViews(TestCase):
         boston = AgencyFactory(
             name="Boston Police Department",
             jurisdiction=LocalJurisdictionFactory(parent=state),
+            requires_proxy=True,
         )
+        UserFactory(profile__proxy=True, profile__state="MA")
         federal = AgencyFactory(name="FBI", jurisdiction=FederalJurisdictionFactory())
         request = RequestFactory().get(
             reverse("agency-template-language"),
@@ -309,8 +311,12 @@ class TestAgencyViews(TestCase):
         assert agencies["Boston Police Department"]["values"] == (
             state_template.preview_values(boston, request.user)
         )
+        assert agencies["Boston Police Department"]["no_proxy_values"]["name"] == (
+            "John Doe"
+        )
         assert agencies["FBI"]["template"] == default.pk
         assert agencies["FBI"]["values"]["agency name"] == "FBI"
+        assert agencies["FBI"]["no_proxy_values"] is None
 
     def test_template_language_edits_one_agencys_own_template(self):
         """A request to one agency starts editing from that agency's template"""
@@ -348,6 +354,7 @@ class TestAgencyViews(TestCase):
         assert data["templates"] == []
         assert data["agencies"][0]["template"] is None
         assert data["agencies"][0]["values"] == {}
+        assert data["agencies"][0]["no_proxy_values"] is None
 
     def test_contact_info_anonymous(self):
         """Test the contact_info ajax view"""

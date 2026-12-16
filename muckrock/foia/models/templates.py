@@ -31,6 +31,10 @@ TEMPLATE_TAGS = {
 
 REQUESTED_DOCS_TAG = "{ requested docs }"
 
+# Stand-ins for names a letter preview can't show
+PROXY_NAME = "[our volunteer filer]"
+YOUR_NAME = "[your name]"
+
 
 def make_tag(tag, title):
     """Make a tooltip tag for an html template placeholder"""
@@ -65,43 +69,35 @@ class FOIATemplate(models.Model):
         return self.name
 
     def _handle_users(self, tags, user, jurisdiction, **kwargs):
-        """Handle user names and proxies"""
+        """Handle user names and proxies
+
+        `user_name` and `proxy_name` stand in for the user's and the proxy's
+        names when given.
+        """
+        if kwargs.get("html"):
+            tags.extend(make_tags("name"))
+            return
+
+        user_name = kwargs.get("user_name") or (
+            user.profile.full_name if user.is_authenticated else None
+        )
         proxy = kwargs.get("proxy")
         if proxy:
             jurisdiction_name = (
                 jurisdiction.legal.name if jurisdiction else "{ jurisdiction }"
             )
+            proxy_name = kwargs.get("proxy_name") or proxy.profile.full_name
             coordination_clause = (
-                ""
-                if proxy == user
-                else f", in coordination with {user.profile.full_name}"
+                "" if proxy == user else f", in coordination with {user_name}"
             )
-
-        if kwargs.get("html"):
-            tags.extend(make_tags("name"))
-        elif proxy:
-            tags.append(
-                (
-                    "{ name }",
-                    f"{proxy.profile.full_name}, a citizen of "
-                    f"{jurisdiction_name}{coordination_clause}.",
-                )
+            filer = (
+                f"{proxy_name}, a citizen of {jurisdiction_name}{coordination_clause}."
             )
-        elif user.is_authenticated:
-            tags.append(("{ name }", user.profile.full_name))
-
-        if kwargs.get("html"):
-            pass
-        elif proxy:
-            tags.append(
-                (
-                    "{ closing }",
-                    f"This request is filed by {proxy.profile.full_name}, a citizen of "
-                    f"{jurisdiction_name}{coordination_clause}.",
-                )
-            )
-        elif user.is_authenticated:
-            tags.append(("{ closing }", f"Sincerely,\n\n{user.profile.full_name}"))
+            tags.append(("{ name }", filer))
+            tags.append(("{ closing }", f"This request is filed by {filer}"))
+        elif user_name:
+            tags.append(("{ name }", user_name))
+            tags.append(("{ closing }", f"Sincerely,\n\n{user_name}"))
 
     def _tags(self, agency, user, requested_docs, **kwargs):
         """Each placeholder and its replacement for a given agency, in order"""
@@ -128,21 +124,24 @@ class FOIATemplate(models.Model):
             template = template.replace(tag, str(replace))
         return template
 
-    def preview_values(self, agency, user):
+    def preview_values(self, agency, user, no_proxy=False):
         """What each placeholder becomes in a request to this agency, by tag name
 
-        Leaves out the requester's name where a proxy may file the request,
-        since who that is isn't known until it's filed.
+        The proxy filer's name is left out, to keep who our proxies are private,
+        and an anonymous user's name is not known yet.
         """
-        values = {
-            tag[2:-2]: str(value)
-            for tag, value in self._tags(agency, user, None)
-            if tag != REQUESTED_DOCS_TAG
+        proxy = None if no_proxy else agency.get_proxy_info().get("from_user")
+        tags = self._tags(
+            agency,
+            user,
+            None,
+            proxy=proxy,
+            proxy_name=None if proxy == user else PROXY_NAME,
+            user_name=None if user.is_authenticated else YOUR_NAME,
+        )
+        return {
+            tag[2:-2]: str(value) for tag, value in tags if tag != REQUESTED_DOCS_TAG
         }
-        if agency.get_proxy_info()["proxy"]:
-            values.pop("name", None)
-            values.pop("closing", None)
-        return values
 
     def render_generic(self, user, requested_docs, **kwargs):
         """Render this template in a generic manner"""

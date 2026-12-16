@@ -21,7 +21,7 @@ const LANGUAGE = {
   tags: [],
   editable: 1,
   templates: [{ id: 1, jurisdiction: null, text: "Hello,\n\n{ requested docs }\n\nThanks" }],
-  agencies: [],
+  agencies: [{ id: 3, name: "FBI", template: 1, values: {}, no_proxy_values: null }],
 };
 
 beforeEach(() => {

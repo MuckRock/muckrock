@@ -42,6 +42,7 @@ export function mountLetterPreview(
   const form = textarea.form!;
   const edited = editedField(form);
   const isEdited = () => (edited.type === "checkbox" ? edited.checked : edited.value === "on");
+  const noProxy = form.querySelector<HTMLInputElement>('[name="no_proxy"]');
   let language: TemplateLanguage | null = null;
   let loads = 0;
 
@@ -54,7 +55,8 @@ export function mountLetterPreview(
     target,
     props: { id: `${textarea.id || "request"}-letter`, onedit: editTemplate },
   });
-  const show = () => component.update({ language, docs: textarea.value, edited: isEdited() });
+  const show = () =>
+    component.update({ language, docs: textarea.value, edited: isEdited(), noProxy: !!noProxy?.checked });
 
   function editTemplate() {
     const text = language && editableText(language, textarea.value);
@@ -84,6 +86,7 @@ export function mountLetterPreview(
 
   textarea.addEventListener("input", show);
   textarea.addEventListener("change", show);
+  noProxy?.addEventListener("change", show);
   show();
   setAgencies(agencyIds);
 
@@ -93,6 +96,7 @@ export function mountLetterPreview(
       loads++;
       textarea.removeEventListener("input", show);
       textarea.removeEventListener("change", show);
+      noProxy?.removeEventListener("change", show);
       unmount(component);
       target.remove();
       form.classList.remove("has-letter-preview");

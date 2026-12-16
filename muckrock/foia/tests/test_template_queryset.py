@@ -334,16 +334,55 @@ class TestFOIATemplate(TestCase):
         assert values["closing"] == "Sincerely,\n\nJohn Doe"
         assert "requested docs" not in values
 
-    def test_preview_values_leave_out_the_name_when_a_proxy_files(self):
-        """The requester isn't known in advance for agencies that need a proxy"""
+    def test_preview_values_name_the_proxy_filer_without_saying_who(self):
+        """A proxy files for agencies that need one; who they are stays private"""
         self.agency.requires_proxy = True
+        UserFactory(
+            profile__full_name="Jane Smith", profile__proxy=True, profile__state="MA"
+        )
         values = self.template.preview_values(self.agency, self.user)
-        assert "name" not in values
-        assert "closing" not in values
-        assert values["agency name"] == "Boston Police Department"
+        filer = (
+            "[our volunteer filer], a citizen of Massachusetts, "
+            "in coordination with John Doe."
+        )
+        assert values["name"] == filer
+        assert values["closing"] == f"This request is filed by {filer}"
+        assert "Jane Smith" not in str(values)
+
+    def test_preview_values_match_the_filed_request(self):
+        """With the stand-in for the proxy's name, the values are what's sent"""
+        self.agency.requires_proxy = True
+        proxy = UserFactory(
+            profile__full_name="Jane Smith", profile__proxy=True, profile__state="MA"
+        )
+        values = self.template.preview_values(self.agency, self.user)
+        letter = self.template.render(self.agency, self.user, "Emails", proxy=proxy)
+        assert letter == (
+            "Dear Boston Police Department:\n\nEmails\n\n"
+            + values["closing"].replace("[our volunteer filer]", "Jane Smith")
+        )
+
+    def test_preview_values_without_the_proxy(self):
+        """Filing without the proxy, or with none on file, uses the requester's name"""
+        self.agency.requires_proxy = True
+        assert self.template.preview_values(self.agency, self.user)["name"] == (
+            "John Doe"
+        )
+        UserFactory(profile__proxy=True, profile__state="MA")
+        values = self.template.preview_values(self.agency, self.user, no_proxy=True)
+        assert values["closing"] == "Sincerely,\n\nJohn Doe"
+
+    def test_preview_values_for_a_proxy_filing_their_own_request(self):
+        """A proxy filing in their own state is named"""
+        self.agency.requires_proxy = True
+        proxy = UserFactory(
+            profile__full_name="Jane Smith", profile__proxy=True, profile__state="MA"
+        )
+        values = self.template.preview_values(self.agency, proxy)
+        assert values["name"] == "Jane Smith, a citizen of Massachusetts."
 
     def test_preview_values_for_an_anonymous_user(self):
-        """An anonymous user has no name to preview"""
+        """An anonymous user's name isn't known until they register"""
         values = self.template.preview_values(self.agency, AnonymousUser())
-        assert "name" not in values
-        assert "closing" not in values
+        assert values["name"] == "[your name]"
+        assert values["closing"] == "Sincerely,\n\n[your name]"

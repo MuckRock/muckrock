@@ -14,7 +14,10 @@ export interface LetterAgency {
   name: string;
   /** The template this agency gets, unless the requester edits it */
   template: number | null;
+  /** Filled in as sent; the proxy filer's name is a stand-in */
   values: TagValues;
+  /** The values that change when the requester files without a proxy, if any */
+  no_proxy_values: TagValues | null;
 }
 
 /** The agency endpoint's answer: see agency.views.template_language */

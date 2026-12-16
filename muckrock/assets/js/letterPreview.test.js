@@ -7,11 +7,12 @@ import { mountLetterPreview } from "./letterPreview";
 const STANDARD = { id: 1, jurisdiction: null, text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
 const STATE = { id: 2, jurisdiction: "Massachusetts", text: "Under the { law name }:\n\n{ requested docs }" };
 
-const agency = (id, name, template, values = {}) => ({
+const agency = (id, name, template, noProxyValues = null) => ({
   id,
   name,
   template,
-  values: { "agency name": name, "law name": "Public Records Law", closing: "Thanks,\nJo", ...values },
+  values: { "agency name": name, "law name": "Public Records Law", closing: "Thanks,\nJo" },
+  no_proxy_values: noProxyValues,
 });
 
 const LANGUAGE = {
@@ -30,6 +31,7 @@ function renderComposer({ checkbox = true } = {}) {
       <fieldset class="requested_docs">
         <textarea id="id_requested_docs" name="requested_docs">Emails</textarea>
       </fieldset>
+      <input type="checkbox" id="id_no_proxy" name="no_proxy">
       ${checkbox ? '<input type="checkbox" id="id_edited_boilerplate" name="edited_boilerplate">' : ""}
     </form>`;
   return document.querySelector("textarea");
@@ -39,7 +41,8 @@ async function mountPreview(options) {
   const textarea = renderComposer(options);
   const focus = vi.fn();
   preview = mountLetterPreview(textarea, ["7", "8", "9"], { after: textarea.closest("fieldset"), focus });
-  await vi.waitFor(() => expect(letter()).not.toBeNull());
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
+  await vi.waitFor(() => expect(document.querySelector(".letter-preview").textContent).not.toContain("Loading"));
   return { textarea, focus };
 }
 
@@ -96,14 +99,31 @@ describe("mountLetterPreview", () => {
     expect(letter().textContent).toBe("Dear FBI:\n\nEmails and texts\n\nThanks,\nJo");
   });
 
-  it("shows where a placeholder is filled in later", async () => {
-    language = { ...LANGUAGE, agencies: [agency(7, "FBI", 1, { closing: undefined })] };
+  it("shows the letter as filed by a proxy, unless the requester files it themselves", async () => {
+    language = {
+      ...LANGUAGE,
+      agencies: [{ ...agency(7, "FBI", 1, { closing: "Thanks,\nJo Doe" }), values: { "agency name": "FBI", closing: "Filed by a filer" } }],
+    };
     await mountPreview();
     expect(select()).toBeNull();
-    expect(document.querySelector(".letter-preview__agency").textContent).toBe("To FBI");
-    const tag = document.querySelector(".letter-preview .template-tag");
-    expect(tag.textContent).toBe("{ closing }");
-    expect(tag.title).toBe("Your closing");
+    expect(element("agency").textContent).toBe("To FBI");
+    expect(letter().textContent).toBe("Dear FBI:\n\nEmails\n\nFiled by a filer");
+    expect(element("note").textContent).toContain("one of our volunteer filers sends it");
+
+    const noProxy = document.querySelector("#id_no_proxy");
+    noProxy.checked = true;
+    noProxy.dispatchEvent(new Event("change"));
+    flushSync();
+    expect(letter().textContent).toBe("Dear FBI:\n\nEmails\n\nThanks,\nJo Doe");
+    expect(element("note")).toBeNull();
+  });
+
+  it("asks for an agency before showing a letter", async () => {
+    language = { ...LANGUAGE, agencies: [] };
+    await mountPreview();
+    expect(letter()).toBeNull();
+    expect(element("note").textContent).toBe("Choose an agency to see the letter it gets.");
+    expect(element("edit")).toBeNull();
   });
 
   it("asks before editing the template language, naming the templates it replaces", async () => {

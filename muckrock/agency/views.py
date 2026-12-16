@@ -199,13 +199,23 @@ def template_language(request):
 
     def agency_data(agency):
         template = by_jurisdiction[agency.jurisdiction_id]
+        if not template:
+            return {
+                "id": agency.pk,
+                "name": agency.name,
+                "template": None,
+                "values": {},
+                "no_proxy_values": None,
+            }
+        values = template.preview_values(agency, request.user)
+        own = template.preview_values(agency, request.user, no_proxy=True)
         return {
             "id": agency.pk,
             "name": agency.name,
-            "template": template.pk if template else None,
-            "values": (
-                template.preview_values(agency, request.user) if template else {}
-            ),
+            "template": template.pk,
+            "values": values,
+            # What changes if the requester files without the proxy
+            "no_proxy_values": None if own == values else own,
         }
 
     return JsonResponse(
