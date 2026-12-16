@@ -126,8 +126,10 @@ jmespath==1.1.0
     #   botocore
 license-expression==30.4.4
     # via cyclonedx-python-lib
-markdown-it-py==4.0.0
-    # via rich
+markdown-it-py==4.4.0
+    # via
+    #   -c pip/requirements.txt
+    #   rich
 markupsafe==3.0.4
     # via
     #   jinja2
@@ -139,7 +141,9 @@ matplotlib-inline==0.1.7
 mccabe==0.6.1
     # via pylint
 mdurl==0.1.2
-    # via markdown-it-py
+    # via
+    #   -c pip/requirements.txt
+    #   markdown-it-py
 moto[s3]==5.1.22
     # via -r pip/dev-requirements.in
 msgpack==1.2.4

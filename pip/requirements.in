@@ -45,7 +45,9 @@ img2pdf # convert images to PDFs
 ipython # better python shell
 lob-python # sending mail via lob.com
 logzio-python-handler # For logging API requests
+linkify-it-py # Autolinks bare URLs in markdown-it-py output
 markdown # Used for rendering Markdown, obviously!
+markdown-it-py # CommonMark renderer matching the ProseMirror editor's parser
 micawber # Used for embeds in assignments
 multidict>6.4
 nh3 # Used to sanitize any HTML we're rendering

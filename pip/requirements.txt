@@ -229,6 +229,8 @@ jsonschema-specifications==2023.12.1
     # via jsonschema
 kombu[redis]==5.6.2
     # via celery
+linkify-it-py==2.2.1
+    # via -r pip/requirements.in
 listcrunch==1.0.1
     # via python-documentcloud
 lob-python==5.2.1
@@ -245,8 +247,12 @@ markdown==3.10.2
     # via
     #   -r pip/requirements.in
     #   pymdown-extensions
+markdown-it-py==4.4.0
+    # via -r pip/requirements.in
 matplotlib-inline==0.1.7
     # via ipython
+mdurl==0.1.2
+    # via markdown-it-py
 micawber==0.6.2
     # via -r pip/requirements.in
 multidict==6.9.1

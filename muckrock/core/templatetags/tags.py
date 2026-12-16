@@ -21,6 +21,7 @@ from email.parser import Parser
 import markdown
 import smartypants as _smartypants
 from constance import config
+from markdown_it import MarkdownIt
 from sorl.thumbnail.templatetags.thumbnail import thumbnail
 
 # MuckRock
@@ -277,6 +278,39 @@ def smartypants(text):
     return mark_safe(clean_html(smart_text))
 
 
+MARKDOWN_ALLOWED_TAGS = ALLOWED_TAGS | {
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "p",
+    "img",
+    "iframe",
+    "a",
+}
+MARKDOWN_ALLOWED_ATTRIBUTES = {
+    **ALLOWED_ATTRIBUTES,
+    "iframe": {
+        "src",
+        "width",
+        "height",
+        "frameborder",
+        "marginheight",
+        "marginwidth",
+    },
+    "img": {"src", "alt", "title", "width", "height"},
+    "a": {"href", "title", "name"},
+}
+
+# markdown-it's typographic replacements are left off: they turn the "(c)" in
+# legal citations such as 552(b)(c) into a copyright sign.
+_commonmark = MarkdownIt(
+    "commonmark", {"breaks": True, "linkify": True, "typographer": True}
+).enable(["linkify", "smartquotes"])
+
+
 @register.filter(name="markdown")
 @stringfilter
 def markdown_filter(text, _safe=None):
@@ -291,42 +325,32 @@ def markdown_filter(text, _safe=None):
         "pymdownx.magiclink",
     ]
     markdown_text = markdown.markdown(text, extensions=extensions)
-    # Next sanitize the markdown
-    allowed_tags = ALLOWED_TAGS | {
-        "h1",
-        "h2",
-        "h3",
-        "h4",
-        "h5",
-        "h6",
-        "p",
-        "img",
-        "iframe",
-        "a",
-    }
-    allowed_attributes = ALLOWED_ATTRIBUTES.copy()
-    allowed_attributes.update(
-        {
-            "iframe": [
-                "src",
-                "width",
-                "height",
-                "frameborder",
-                "marginheight",
-                "marginwidth",
-            ],
-            "img": ["src", "alt", "title", "width", "height"],
-            "a": ["href", "title", "name"],
-        }
-    )
     # allows sanitizing to be avoided
     if _safe == "safe":
         sanitized_text = markdown_text
     else:
         sanitized_text = clean_html(
-            markdown_text, tags=allowed_tags, attributes=allowed_attributes
+            markdown_text,
+            tags=MARKDOWN_ALLOWED_TAGS,
+            attributes=MARKDOWN_ALLOWED_ATTRIBUTES,
         )
     return mark_safe(sanitized_text)
+
+
+@register.filter(name="commonmark")
+@stringfilter
+def commonmark_filter(text):
+    """Render CommonMark as sanitized HTML, parsed as the Markdown editor parses it.
+
+    A single line break in the text is kept as a line break.
+    """
+    return mark_safe(
+        clean_html(
+            _commonmark.render(text),
+            tags=MARKDOWN_ALLOWED_TAGS | {"br"},
+            attributes=MARKDOWN_ALLOWED_ATTRIBUTES,
+        )
+    )
 
 
 @register.filter

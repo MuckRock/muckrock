@@ -43,7 +43,7 @@
             <td><strong>Description</strong></td>
             <td>
             {% if project.description %}
-                {{project.description|markdown}}
+                {{project.description|commonmark}}
             {% else %}
                 <span class="failure">No description</span>
             {% endif %}

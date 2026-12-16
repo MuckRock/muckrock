@@ -93,7 +93,7 @@
       {% endwith %}
       {% if project.description %}
         <section class="project-description">
-          {{ project.description|markdown }}
+          {{ project.description|commonmark }}
         </section>
       {% endif %}
       </main>
