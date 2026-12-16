@@ -145,12 +145,26 @@
       margin: 0;
       font-size: var(--size-2);
       font-weight: normal;
-      select {
-        width: auto;
-        max-width: 20rem;
-        margin: 0;
-        font-size: inherit;
+    }
+    .letter-preview__intro {
+      margin: 0 0 calc(var(--vr) / 2);
+    }
+    .letter-preview__state {
+      margin: 0 0 calc(var(--vr) / 2);
+      /* Normalize makes summary a block, which drops its disclosure triangle */
+      summary {
+        display: list-item;
+        padding: calc(var(--vr) / 4) 0;
+        cursor: pointer;
       }
+    }
+    .letter-preview__state-name {
+      font-weight: bold;
+    }
+    .letter-preview__agencies {
+      margin-left: 0.5em;
+      color: var(--color-grey-3);
+      font-size: var(--size-2);
     }
     .letter-preview__letter {
       max-height: 30em;

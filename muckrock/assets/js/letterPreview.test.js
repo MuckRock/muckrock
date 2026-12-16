@@ -2,6 +2,7 @@
 import { flushSync } from "svelte";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EACH_AGENCY_NAME } from "./letter";
 import { mountLetterPreview } from "./letterPreview";
 
 const STANDARD = { id: 1, jurisdiction: null, text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
@@ -10,6 +11,7 @@ const STATE = { id: 2, jurisdiction: "Massachusetts", text: "Under the { law nam
 const agency = (id, name, template, noProxyValues = null) => ({
   id,
   name,
+  state: template === 2 ? "Massachusetts" : "Federal",
   template,
   values: { "agency name": name, "law name": "Public Records Law", closing: "Thanks,\nJo" },
   no_proxy_values: noProxyValues,
@@ -47,14 +49,8 @@ async function mountPreview(options) {
 }
 
 const letter = () => document.querySelector(".letter-preview__letter");
-const select = () => document.querySelector(".letter-preview select");
+const letters = () => [...document.querySelectorAll(".letter-preview__letter")].map((text) => text.textContent);
 const element = (name) => document.querySelector(`.letter-preview__${name}`);
-
-function choose(value) {
-  select().value = value;
-  select().dispatchEvent(new Event("change", { bubbles: true }));
-  flushSync();
-}
 
 beforeEach(() => {
   language = LANGUAGE;
@@ -70,25 +66,36 @@ afterEach(() => {
 });
 
 describe("mountLetterPreview", () => {
-  it("shows the first agency's letter, with its values filled in", async () => {
+  it("shows a letter for each state, with its values filled in", async () => {
     await mountPreview();
-    expect(letter().textContent).toBe("Dear FBI:\n\nEmails\n\nThanks,\nJo");
-    expect(document.querySelector(".letter-preview__docs").textContent).toBe("Emails");
+    expect(element("heading").textContent.trim()).toBe("Preview your 2 letters");
+    const states = [...document.querySelectorAll(".letter-preview__state")].map((state) => [
+      state.querySelector("summary").textContent.trim().replace(/\s+/g, " "),
+      state.open,
+    ]);
+    expect(states).toEqual([
+      ["Federal FBI and CIA", true],
+      ["Massachusetts Boston Police", true],
+    ]);
+    expect(letters()).toEqual([
+      `Dear ${EACH_AGENCY_NAME}:\n\nEmails\n\nThanks,\nJo`,
+      "Under the Public Records Law:\n\nEmails",
+    ]);
+    expect(element("value").title).toBe("FBI and CIA");
+    expect(element("docs").textContent).toBe("Emails");
     expect(document.querySelector("form").classList).toContain("has-letter-preview");
   });
 
-  it("offers each agency's letter, grouped by the template it gets", async () => {
+  it("opens only the first letter when there are many", async () => {
+    const agencies = ["Texas", "Ohio", "Iowa", "Utah"].map((state, index) => ({ ...agency(index, `${state} DOT`, 1), state }));
+    language = { ...LANGUAGE, agencies };
     await mountPreview();
-    const groups = [...select().querySelectorAll("optgroup")].map((group) => [
-      group.label,
-      [...group.querySelectorAll("option")].map((option) => option.textContent),
+    expect([...document.querySelectorAll(".letter-preview__state")].map((state) => state.open)).toEqual([
+      true,
+      false,
+      false,
+      false,
     ]);
-    expect(groups).toEqual([
-      ["Standard template", ["FBI", "CIA"]],
-      ["Massachusetts template", ["Boston Police"]],
-    ]);
-    choose("8");
-    expect(letter().textContent).toBe("Under the Public Records Law:\n\nEmails");
   });
 
   it("follows the request text as it changes", async () => {
@@ -96,25 +103,31 @@ describe("mountLetterPreview", () => {
     textarea.value = "Emails and texts";
     textarea.dispatchEvent(new Event("input"));
     flushSync();
-    expect(letter().textContent).toBe("Dear FBI:\n\nEmails and texts\n\nThanks,\nJo");
+    expect(letters()[1]).toBe("Under the Public Records Law:\n\nEmails and texts");
   });
 
   it("shows the letter as filed by a proxy, unless the requester files it themselves", async () => {
     language = {
       ...LANGUAGE,
-      agencies: [{ ...agency(7, "FBI", 1, { closing: "Thanks,\nJo Doe" }), values: { "agency name": "FBI", closing: "Filed by a filer" } }],
+      agencies: [
+        {
+          ...agency(7, "Austin Police", 1, { closing: "Thanks,\nJo Doe" }),
+          state: "Texas",
+          values: { "agency name": "Austin Police", closing: "Filed by a filer" },
+        },
+      ],
     };
     await mountPreview();
-    expect(select()).toBeNull();
-    expect(element("agency").textContent).toBe("To FBI");
-    expect(letter().textContent).toBe("Dear FBI:\n\nEmails\n\nFiled by a filer");
-    expect(element("note").textContent).toContain("one of our volunteer filers sends it");
+    expect(element("state")).toBeNull();
+    expect(element("agency").textContent).toBe("To Austin Police");
+    expect(letter().textContent).toBe("Dear Austin Police:\n\nEmails\n\nFiled by a filer");
+    expect(element("note").textContent).toContain("one of our volunteer filers in Texas sends it");
 
     const noProxy = document.querySelector("#id_no_proxy");
     noProxy.checked = true;
     noProxy.dispatchEvent(new Event("change"));
     flushSync();
-    expect(letter().textContent).toBe("Dear FBI:\n\nEmails\n\nThanks,\nJo Doe");
+    expect(letter().textContent).toBe("Dear Austin Police:\n\nEmails\n\nThanks,\nJo Doe");
     expect(element("note")).toBeNull();
   });
 
@@ -156,8 +169,8 @@ describe("mountLetterPreview", () => {
     expect(focus).toHaveBeenCalled();
     expect(element("edit")).toBeNull();
 
-    choose("8");
-    expect(letter().textContent).toBe("Dear Boston Police:\n\nEmails\n\nThanks,\nJo");
+    expect(letters()[1]).toBe("Dear Boston Police:\n\nEmails\n\nThanks,\nJo");
+    expect(element("intro").textContent).toContain("Every agency gets your version");
   });
 
   it("marks the request edited without the advanced options", async () => {

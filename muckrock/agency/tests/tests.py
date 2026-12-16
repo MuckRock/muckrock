@@ -308,6 +308,8 @@ class TestAgencyViews(TestCase):
         }
         agencies = {agency["name"]: agency for agency in data["agencies"]}
         assert agencies["Boston Police Department"]["template"] == state_template.pk
+        assert agencies["Boston Police Department"]["state"] == "Massachusetts"
+        assert agencies["FBI"]["state"] == "Federal"
         assert agencies["Boston Police Department"]["values"] == (
             state_template.preview_values(boston, request.user)
         )

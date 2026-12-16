@@ -12,6 +12,8 @@ export interface LetterTemplate {
 export interface LetterAgency {
   id: number;
   name: string;
+  /** The agency's state, or "Federal" */
+  state: string;
   /** The template this agency gets, unless the requester edits it */
   template: number | null;
   /** Filled in as sent; the proxy filer's name is a stand-in */
@@ -133,4 +135,55 @@ export function editableText(language: TemplateLanguage, docs: string): string |
   return template.text.includes(marker)
     ? template.text.split(marker).join(docs)
     : `${template.text}\n\n${docs}`;
+}
+
+/** A letter that one or more agencies in a state get, but for their names. */
+export interface StateLetter {
+  state: string;
+  agencies: LetterAgency[];
+  parts: LetterPart[];
+  /** Is a volunteer filer sending it? */
+  proxied: boolean;
+}
+
+/** Stands in for the agency's name in a letter that several agencies get */
+export const EACH_AGENCY_NAME = "[each agency’s name]";
+
+const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no_proxy_values && !noProxy;
+
+/**
+ * The letters the agencies get, one for each state and set of differences,
+ * in the order the agencies were chosen. Agencies without a template are left out.
+ *
+ * An edited letter is the requester's text for every agency.
+ */
+export function stateLetters(
+  language: TemplateLanguage,
+  docs: string,
+  { edited = false, noProxy = false } = {},
+): StateLetter[] {
+  const letters = new Map<string, StateLetter>();
+  for (const agency of language.agencies) {
+    const template = edited ? docs : language.templates.find(({ id }) => id === agency.template)?.text;
+    if (template == null) {
+      continue;
+    }
+    const proxied = isProxied(agency, noProxy);
+    const values = proxied ? agency.values : { ...agency.values, ...agency.no_proxy_values };
+    const shared = fillLetter(template, docs, { ...values, "agency name": EACH_AGENCY_NAME });
+    const key = [agency.state, ...shared.map(({ text }) => text)].join("\u0000");
+    const letter = letters.get(key);
+    if (letter) {
+      letter.agencies.push(agency);
+      letter.parts = shared;
+    } else {
+      letters.set(key, {
+        state: agency.state,
+        agencies: [agency],
+        parts: fillLetter(template, docs, values),
+        proxied,
+      });
+    }
+  }
+  return [...letters.values()];
 }

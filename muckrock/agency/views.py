@@ -199,10 +199,13 @@ def template_language(request):
 
     def agency_data(agency):
         template = by_jurisdiction[agency.jurisdiction_id]
+        legal = agency.jurisdiction.legal
+        state = "Federal" if legal.level == "f" else legal.name
         if not template:
             return {
                 "id": agency.pk,
                 "name": agency.name,
+                "state": state,
                 "template": None,
                 "values": {},
                 "no_proxy_values": None,
@@ -212,6 +215,7 @@ def template_language(request):
         return {
             "id": agency.pk,
             "name": agency.name,
+            "state": state,
             "template": template.pk,
             "values": values,
             # What changes if the requester files without the proxy

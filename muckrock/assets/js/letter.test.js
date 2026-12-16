@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editableText, fillLetter, templateGroups, templateLabel } from "./letter";
+import { EACH_AGENCY_NAME, editableText, fillLetter, stateLetters, templateGroups, templateLabel } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -100,5 +100,57 @@ describe("editableText", () => {
 
   it("has nothing to edit without a template", () => {
     expect(editableText({ ...language(""), editable: null }, "Emails")).toBeNull();
+  });
+});
+
+describe("stateLetters", () => {
+  const template = { id: 1, jurisdiction: null, text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
+  const agency = (id, name, state, extra = {}) => ({
+    id,
+    name,
+    state,
+    template: 1,
+    values: { "agency name": name, closing: "Thanks" },
+    no_proxy_values: null,
+    ...extra,
+  });
+  const language = (...agencies) => ({ tags: [], editable: 1, templates: [template], agencies });
+  const letterText = ({ parts }) => parts.map(({ text }) => text).join("");
+
+  it("gives agencies in a state one letter, with a stand-in for their names", () => {
+    const letters = stateLetters(
+      language(agency(1, "FBI", "Federal"), agency(2, "Boston Police", "Massachusetts"), agency(3, "CIA", "Federal")),
+      "Emails",
+    );
+    expect(letters.map(({ state, agencies }) => [state, agencies.map(({ name }) => name)])).toEqual([
+      ["Federal", ["FBI", "CIA"]],
+      ["Massachusetts", ["Boston Police"]],
+    ]);
+    expect(letterText(letters[0])).toBe(`Dear ${EACH_AGENCY_NAME}:\n\nEmails\n\nThanks`);
+    expect(letterText(letters[1])).toBe("Dear Boston Police:\n\nEmails\n\nThanks");
+  });
+
+  it("separates agencies in a state whose letters differ", () => {
+    const proxied = agency(2, "State Police", "Texas", {
+      values: { "agency name": "State Police", closing: "Filed by a filer" },
+      no_proxy_values: { closing: "Thanks" },
+    });
+    const letters = stateLetters(language(agency(1, "Austin Police", "Texas"), proxied), "Emails");
+    expect(letters.map(({ agencies, proxied }) => [agencies.length, proxied])).toEqual([
+      [1, false],
+      [1, true],
+    ]);
+    const unproxied = stateLetters(language(agency(1, "Austin Police", "Texas"), proxied), "Emails", { noProxy: true });
+    expect(unproxied).toHaveLength(1);
+    expect(unproxied[0].proxied).toBe(false);
+  });
+
+  it("uses the requester's letter once they've edited it", () => {
+    const [letter] = stateLetters(language(agency(1, "FBI", "Federal")), "Hi { agency name }", { edited: true });
+    expect(letterText(letter)).toBe("Hi FBI");
+  });
+
+  it("leaves out agencies without a template", () => {
+    expect(stateLetters(language(agency(1, "FBI", "Federal", { template: null })), "Emails")).toEqual([]);
   });
 });
