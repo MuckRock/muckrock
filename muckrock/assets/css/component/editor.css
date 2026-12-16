@@ -1,51 +1,29 @@
-/* Reset some visual bugs caused by overeager style on our part. Oops! */
-.ProseMirror-menubar,
-.ProseMirror-menu-dropdown-item,
-.ProseMirror-menu-submenu-label,
-.ProseMirror-prompt form,
-.ProseMirror-prompt form div {
-    margin-bottom: 0;
-}
-.ProseMirror-prompt button {
-    margin: 0;
-    border-radius: 0;
-    box-shadow: none;
-    transform: none;
-    &:hover {
-        color: var(--color-blue);
-        transform: none;
+/* The Markdown editor that replaces a textarea; see js/markdownEditor/editor.ts */
+.markdown-editor {
+    box-sizing: border-box;
+    border: var(--border-width) solid var(--color-grey);
+    border-radius: var(--border-radius);
+    background: var(--color-white-pure);
+    margin-bottom: var(--vr);
+
+    &:focus-within {
+        border-color: var(--color-blue);
+    }
+    &.is-invalid {
+        border-color: var(--color-red);
     }
 }
-/* Customize the ProseMirror style */
-.ProseMirror {
-    background: var(--color-white-pure);
-}
-.ProseMirror-content {
-    outline: none;
-    min-height: 10em;
-    margin-bottom: 0;
-}
 
-/* Customize the display of some elements */
-.ProseMirror
-.ProseMirror
-.ProseMirror h3::before {
-    content: '### ';
-    color: var(--color-grey);
-}
-.ProseMirror h4::before {
-    content: '#### ';
-    color: var(--color-grey);
-}
-.ProseMirror h5::before {
-    content: '##### ';
-    color: var(--color-grey);
-}
-.ProseMirror h6::before {
-    content: '###### ';
-    color: var(--color-grey);
-}
-.ProseMirror {
+.markdown-editor__content {
+    min-height: 10em;
+    padding: calc(var(--vr) * 0.25) calc(var(--vr) / 3) calc(var(--vr) * 0.25) calc(var(--vr) * 0.5);
+    outline: none;
+
+    > :last-child {
+        margin-bottom: 0;
+    }
+
+    /* Show the Markdown that formatting will be saved as */
     *::before, *::after {
         color: var(--color-grey);
     }
@@ -55,13 +33,81 @@
     h4::before { content: '#### '; }
     h5::before { content: '##### '; }
     h6::before { content: '###### '; }
-    b::before,  b::after, strong::before, strong::after { content: '**'; }
-    i::before, i::after, em::before, em::after { content: '_'; }
+    strong::before, strong::after { content: '**'; }
+    em::before, em::after { content: '*'; }
     code::before, code::after { content: '`'; }
     a::before { content: '['; }
     a::after { content: ']'; }
-    .ProseMirror-tooltipmenu-linktext {
-        a::before { content: '('; }
-        a::after { content: ')'; }
+
+    code.markdown-editor__html, pre.markdown-editor__html {
+        font-family: var(--monospace);
+        color: var(--color-grey-3);
+        &::before, &::after { content: none; }
+    }
+}
+
+.markdown-editor__placeholder::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    color: var(--color-grey-4);
+    pointer-events: none;
+}
+
+.markdown-editor__error {
+    margin: 0;
+    padding: calc(var(--vr) * 0.25) calc(var(--vr) * 0.5);
+    border-top: var(--border-width) solid var(--color-red);
+    color: var(--color-red-darken-10);
+    font-size: var(--size-2);
+}
+
+.markdown-toolbar {
+    display: flex;
+    gap: 2px;
+    padding: 2px;
+    border-bottom: var(--border-width) solid var(--color-grey-7);
+}
+
+.markdown-toolbar__button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 2rem;
+    margin: 0;
+    padding: 0 0.25rem;
+    border: none;
+    border-radius: var(--border-radius);
+    background: transparent;
+    box-shadow: none;
+    color: var(--color-grey-1);
+    font-family: Georgia, serif;
+    font-size: 1rem;
+    cursor: pointer;
+
+    svg {
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        circle { fill: currentColor; stroke: none; }
+    }
+    &:hover {
+        background: var(--color-white-darken-2);
+        transform: none;
+    }
+    &:focus-visible {
+        outline: 2px solid var(--color-blue);
+        outline-offset: -2px;
+    }
+    &[aria-pressed="true"] {
+        background: var(--color-blue-light);
+        color: var(--color-blue-dark);
+    }
+    &[aria-disabled="true"] {
+        color: var(--color-grey-6);
+        background: transparent;
+        cursor: default;
     }
 }

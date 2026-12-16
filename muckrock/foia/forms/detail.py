@@ -71,7 +71,11 @@ class FOIANoteForm(forms.ModelForm):
     class Meta:
         model = FOIANote
         fields = ["note", "notify"]
-        widgets = {"note": forms.Textarea(attrs={"class": "prose-editor"})}
+        widgets = {
+            "note": forms.Textarea(
+                attrs={"class": "prose-editor", "aria-label": "Note"}
+            )
+        }
 
 
 class StaffFOIANoteForm(FOIANoteForm):

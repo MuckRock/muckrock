@@ -36,6 +36,8 @@ export default defineConfig({
       "@": path.resolve(__dirname, "muckrock/assets"),
     },
     extensions: [".js", ".jsx", ".json", ".svelte", ".ts"],
+    // Vitest otherwise resolves Svelte's server build, which can't mount components
+    conditions: process.env.VITEST ? ["browser"] : undefined,
   },
   server: {
     port: 4200,

@@ -61,7 +61,9 @@ class ProjectUpdateForm(forms.ModelForm):
             "articles",
         ]
         widgets = {
-            "description": forms.Textarea(attrs={"class": "prose-editor"}),
+            "description": forms.Textarea(
+                attrs={"class": "prose-editor", "aria-label": "Description"}
+            ),
             "contributors": autocomplete.ModelSelect2Multiple(
                 url="user-autocomplete",
                 attrs={

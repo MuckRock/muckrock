@@ -337,7 +337,7 @@
     .add-note {
         border: var(--border-width) solid var(--color-grey);
         box-shadow: 0px 4px 8px 0px var(--color-grey);
-        .ProseMirror, textarea {
+        .markdown-editor, textarea {
             display: block;
             overflow: hidden;
             margin-bottom: 0;
