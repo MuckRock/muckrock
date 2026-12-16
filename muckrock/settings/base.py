@@ -1026,6 +1026,8 @@ REQUEST_WINDOW_DAYS = int(os.environ.get("REQUEST_WINDOW_DAYS", 90))
 
 # Max length of requested docs in composer
 REQUESTED_DOCS_MAX_LENGTH = int(os.environ.get("REQUESTED_DOCS_MAX_LENGTH", 20000))
+# Who gets the list toolbar on the composer's request text: off, staff or all
+COMPOSER_MARKDOWN_EDITOR = os.environ.get("COMPOSER_MARKDOWN_EDITOR", "off")
 
 # Most recent communications shown in a task's collapsed history
 PREVIOUS_COMMUNICATIONS_LIMIT = int(os.environ.get("PREVIOUS_COMMUNICATIONS_LIMIT", 10))

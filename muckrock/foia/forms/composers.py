@@ -23,6 +23,12 @@ from muckrock.foia.models import FOIAComposer
 from muckrock.foia.utils import filing_blocked_message
 
 
+def use_composer_editor(user):
+    """Does this user get the editor with a list toolbar for the request text?"""
+    setting = settings.COMPOSER_MARKDOWN_EDITOR
+    return setting == "all" or (setting == "staff" and user.is_staff)
+
+
 class BaseComposerForm(forms.ModelForm):
     """This form creates and updates FOIA composers"""
 
@@ -155,6 +161,8 @@ class BaseComposerForm(forms.ModelForm):
             del self.fields["permanent_embargo"]
         if not self._user.is_staff:
             del self.fields["certified"]
+        if use_composer_editor(self._user):
+            self.fields["requested_docs"].widget.attrs["data-markdown-editor"] = ""
         self.fields["parent"].queryset = FOIAComposer.objects.get_viewable(
             self._user
         ).distinct()

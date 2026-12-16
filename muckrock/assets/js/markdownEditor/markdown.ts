@@ -9,7 +9,7 @@ import {
   defaultMarkdownSerializer,
 } from "prosemirror-markdown";
 
-import { schema } from "./schema";
+import { plainSchema, schema } from "./schema";
 
 /**
  * How text in a field is read.
@@ -97,6 +97,12 @@ function isTight(tokens: Token[], i: number): boolean {
   }
   return false;
 }
+
+const PLAIN_TEXT_TOKENS = Object.fromEntries(
+  ["paragraph", "list_item", "bullet_list", "ordered_list", "hardbreak", "softbreak"].map(
+    (name) => [name, TOKENS[name as keyof typeof TOKENS]],
+  ),
+);
 
 function nextIsJoinedList(parent: Node, index: number): boolean {
   const next = index + 1 < parent.childCount ? parent.child(index + 1) : null;
@@ -223,7 +229,10 @@ const cache = new Map<MarkdownProfile, { parser: MarkdownParser; serializer: Mar
 function forProfile(profile: MarkdownProfile) {
   let entry = cache.get(profile);
   if (!entry) {
-    const parser = new MarkdownParser(schema, tokenizer(profile), TOKENS);
+    const parser =
+      profile === "plain"
+        ? new MarkdownParser(plainSchema, tokenizer(profile), PLAIN_TEXT_TOKENS)
+        : new MarkdownParser(schema, tokenizer(profile), TOKENS);
     entry = { parser, serializer: new EscapingSerializer(profile, parser) };
     cache.set(profile, entry);
   }

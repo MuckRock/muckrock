@@ -6077,8 +6077,40 @@ html {
   opacity: 1;
 }
 
+.new-request .requested_docs .markdown-editor {
+  border: none;
+  border-radius: 0;
+  margin: 0;
+}
+
+.new-request .requested_docs .markdown-editor__content {
+  min-height: 10em;
+  padding: 1.1875rem;
+}
+
+.new-request .requested_docs .composer-editor-toggle {
+  padding: 0.296875rem 1.1875rem;
+  box-shadow: none;
+  color: #4582cc;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+  margin: 0 0 0 auto;
+  display: block;
+}
+
+.new-request .requested_docs .composer-editor-toggle:hover {
+  text-decoration: underline;
+  transform: none;
+}
+
 .new-request .edited-boilerplate .requested_docs textarea {
   height: 35em;
+}
+
+.new-request .edited-boilerplate .requested_docs .markdown-editor__content {
+  min-height: 35em;
 }
 
 .new-request .agencies {

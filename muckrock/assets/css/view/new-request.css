@@ -80,8 +80,37 @@
             }
         }
     }
+    .requested_docs {
+        .markdown-editor {
+            margin: 0;
+            border: none;
+            border-radius: 0;
+        }
+        .markdown-editor__content {
+            min-height: 10em;
+            padding: var(--vr);
+        }
+        .composer-editor-toggle {
+            display: block;
+            margin: 0 0 0 auto;
+            padding: calc(var(--vr) / 4) var(--vr);
+            border: none;
+            background: none;
+            box-shadow: none;
+            color: var(--color-blue);
+            font-size: var(--size-2);
+            cursor: pointer;
+            &:hover {
+                text-decoration: underline;
+                transform: none;
+            }
+        }
+    }
     .edited-boilerplate .requested_docs textarea {
       height: 35em;
+    }
+    .edited-boilerplate .requested_docs .markdown-editor__content {
+      min-height: 35em;
     }
     .agencies {
         margin: 0;

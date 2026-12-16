@@ -168,3 +168,90 @@ describe("mountMarkdownEditor", () => {
     expect(textarea.value).toBe("Edited Hello");
   });
 });
+
+describe("mountMarkdownEditor for plain text", () => {
+  const plain = { profile: "plain", toolbar: ["bulletList", "orderedList", "undo", "redo"] };
+
+  function press(key) {
+    const { view } = editor;
+    const event = new KeyboardEvent("keydown", { key, bubbles: true });
+    view.someProp("handleKeyDown", (handler) => handler(view, event));
+  }
+
+  // Types as a person would, so input rules run
+  function type(text) {
+    const { view } = editor;
+    for (const char of text) {
+      const { from, to } = view.state.selection;
+      const handled = view.someProp("handleTextInput", (handler) =>
+        handler(view, from, to, char, () => view.state.tr.insertText(char, from, to)),
+      );
+      if (!handled) {
+        view.dispatch(view.state.tr.insertText(char, from, to));
+      }
+    }
+  }
+
+  function textPos(text) {
+    let found = null;
+    editor.view.state.doc.descendants((node, pos) => {
+      const index = node.isText ? node.text.indexOf(text) : -1;
+      if (found === null && index !== -1) found = pos + index;
+    });
+    return found;
+  }
+
+  it("starts a new line on Enter and a new paragraph on a second Enter", () => {
+    mountEditor(plain);
+    type("Dear officer,");
+    press("Enter");
+    type("Please send");
+    press("Enter");
+    press("Enter");
+    type("Thanks");
+    expect(textarea.value).toBe("Dear officer,\nPlease send\n\nThanks");
+  });
+
+  it("starts a list right under the line above when typing a dash after a line break", () => {
+    mountEditor(plain);
+    type("Please send:");
+    press("Enter");
+    type("- emails");
+    press("Enter");
+    type("memos");
+    expect(textarea.value).toBe("Please send:\n- emails\n- memos");
+    expect(content().querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("makes only the selected lines into list items", () => {
+    setUp("Please send:\nemails\nmemos\nThanks");
+    mountEditor(plain);
+    const { view } = editor;
+    const selection = TextSelection.create(view.state.doc, textPos("mails"), textPos("mos"));
+    view.dispatch(view.state.tr.setSelection(selection));
+    button("Bulleted list").click();
+    expect(textarea.value).toBe("Please send:\n- emails\n- memos\n\nThanks");
+  });
+
+  it("writes text exactly as typed, with no Markdown escaping", () => {
+    mountEditor(plain);
+    type("Records about *all* [x] items_here & <memos> # 1");
+    expect(textarea.value).toBe("Records about *all* [x] items_here & <memos> # 1");
+  });
+
+  it("drops formatting from pasted HTML", () => {
+    mountEditor(plain);
+    editor.view.pasteHTML("<h1>Heading</h1><p><b>Bold</b> and <a href='https://example.com'>link</a></p>");
+    expect(content().querySelector("strong, a, h1")).toBeNull();
+    expect(textarea.value).toBe("Heading\n\nBold and link");
+  });
+
+  it("loads text another script sets with a change event", () => {
+    setUp("Old text");
+    mountEditor(plain);
+    textarea.value = "Intro\n\n- one\n- two";
+    textarea.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(content().querySelectorAll("li")).toHaveLength(2);
+    expect(textarea.value).toBe("Intro\n\n- one\n- two");
+  });
+});

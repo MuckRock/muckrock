@@ -8,6 +8,7 @@
 import $ from 'jquery';
 import modal from './modal';
 import showOrigContactInfo from './foiaRequest';
+import { setUpComposerEditor } from './composerEditor';
 
 $(document).ready(function(){
 
@@ -313,13 +314,16 @@ $(document).ready(function(){
       var outro = $(".document-boilerplate.outro").text();
       var newText = intro + "\n\n" + requestedDocs + "\n\n" + outro;
       $("#id_requested_docs").val(newText);
-      $("#id_requested_docs").change();
+      // A native event, so the Markdown editor sees the new text as well
+      $("#id_requested_docs")[0].dispatchEvent(new Event("change", { bubbles: true }));
       $("form.create-request").addClass("edited-boilerplate");
       $(this).css("opacity", "0.5");
     } else {
       $(this).prop("checked", "checked");
     }
   });
+
+  setUpComposerEditor();
 
   $("#id_requested_docs").on("input propertychange change", function() {
     var padding = parseFloat($(this).css('padding-top')) + parseFloat($(this).css('padding-bottom'));

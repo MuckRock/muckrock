@@ -64,3 +64,22 @@ export const schema = new Schema({
     .addToEnd("html_inline", htmlInline),
   marks: base.spec.marks,
 });
+
+const PLAIN_TEXT_NODES = [
+  "doc",
+  "paragraph",
+  "text",
+  "hard_break",
+  "bullet_list",
+  "ordered_list",
+  "list_item",
+];
+
+/**
+ * Paragraphs, line breaks and lists only, for text sent as typed.
+ *
+ * Pasted or dropped formatting has nowhere to go, so it can't be saved.
+ */
+export const plainSchema = new Schema({
+  nodes: Object.fromEntries(PLAIN_TEXT_NODES.map((name) => [name, schema.spec.nodes.get(name)!])),
+});

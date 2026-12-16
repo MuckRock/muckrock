@@ -1,10 +1,8 @@
-import type { MarkType, NodeType } from "prosemirror-model";
-import type { Command, EditorState } from "prosemirror-state";
+import type { MarkType, Node, NodeType } from "prosemirror-model";
+import { TextSelection, type Command, type EditorState, type Transaction } from "prosemirror-state";
 import { toggleMark } from "prosemirror-commands";
 import { redo, undo } from "prosemirror-history";
 import { liftListItem, wrapInList } from "prosemirror-schema-list";
-
-import { schema } from "./schema";
 
 /** A button in the editor's toolbar. */
 export interface ToolbarItem {
@@ -62,38 +60,101 @@ function markActive(state: EditorState, type: MarkType): boolean {
   return state.doc.rangeHasMark(from, to, type);
 }
 
-/** The list type the selection is directly inside, if any. */
-function currentList(state: EditorState): { type: NodeType; pos: number } | null {
+const isList = (node: Node) =>
+  node.type.name === "bullet_list" || node.type.name === "ordered_list";
+
+/** The list the selection is directly inside, if any. */
+function currentList(state: EditorState): { node: Node; pos: number } | null {
   const { $from } = state.selection;
   for (let depth = $from.depth; depth > 0; depth--) {
-    const node = $from.node(depth);
-    if (node.type === schema.nodes.bullet_list || node.type === schema.nodes.ordered_list) {
-      return { type: node.type, pos: $from.before(depth) };
+    if (isList($from.node(depth))) {
+      return { node: $from.node(depth), pos: $from.before(depth) };
     }
   }
   return null;
 }
 
-/** Turn the selected paragraphs into a list, switch the list's type, or lift them out of it. */
-export function toggleList(type: NodeType): Command {
+/** Where each line of a paragraph starts and ends, as offsets into it. */
+function lineRanges(paragraph: Node): [number, number][] {
+  const lines: [number, number][] = [];
+  let start = 0;
+  paragraph.forEach((child, offset) => {
+    if (child.type.name === "hard_break") {
+      lines.push([start, offset]);
+      start = offset + 1;
+    }
+  });
+  lines.push([start, paragraph.content.size]);
+  return lines;
+}
+
+/**
+ * Make the selected lines of a paragraph into list items, leaving the other
+ * lines as paragraphs before and after the list.
+ */
+function linesToList(state: EditorState, type: NodeType): Transaction | null {
+  const { $from, $to } = state.selection;
+  const paragraph = $from.parent;
+  if (!$from.sameParent($to) || paragraph.type.name !== "paragraph") {
+    return null;
+  }
+  const lines = lineRanges(paragraph);
+  if (lines.length === 1) {
+    return null;
+  }
+  const { nodes } = state.schema;
+  const lineAt = (offset: number) => lines.findIndex(([a, b]) => offset >= a && offset <= b);
+  const first = lineAt($from.parentOffset);
+  const last = lineAt($to.parentOffset);
+  const selected = lines.slice(first, last + 1);
+  const items = selected.map(([a, b]) =>
+    nodes.list_item.create(null, nodes.paragraph.create(null, paragraph.content.cut(a, b))),
+  );
+  const before =
+    first > 0 ? nodes.paragraph.create(null, paragraph.content.cut(0, lines[first - 1][1])) : null;
+  const after =
+    last < lines.length - 1 ? nodes.paragraph.create(null, paragraph.content.cut(lines[last + 1][0])) : null;
+  const list = type.create({ ...type.defaultAttrs, joined: !!before }, items);
+  const blocks = [before, list, after].filter((node): node is Node => node !== null);
+
+  const listStart = $from.before() + (before?.nodeSize ?? 0);
+  // Item `index` starts after the list's opening token; its text after the item's and paragraph's
+  const posIn = (index: number, offset: number) =>
+    listStart + 1 + items.slice(0, index).reduce((sum, item) => sum + item.nodeSize, 0) + 2 + offset;
+  const tr = state.tr.replaceWith($from.before(), $from.after(), blocks);
+  return tr.setSelection(
+    TextSelection.create(
+      tr.doc,
+      posIn(0, $from.parentOffset - selected[0][0]),
+      posIn(selected.length - 1, $to.parentOffset - selected[selected.length - 1][0]),
+    ),
+  );
+}
+
+/** Turn the selected lines into a list, switch the list's type, or lift them out of it. */
+export function toggleList(listName: "bullet_list" | "ordered_list"): Command {
   return (state, dispatch) => {
+    const type: NodeType = state.schema.nodes[listName];
     const list = currentList(state);
-    if (!list) {
+    if (list?.node.type === type) {
+      return liftListItem(state.schema.nodes.list_item)(state, dispatch);
+    }
+    if (list) {
+      dispatch?.(state.tr.setNodeMarkup(list.pos, type, { ...type.defaultAttrs, joined: list.node.attrs.joined }));
+      return true;
+    }
+    const tr = linesToList(state, type);
+    if (!tr) {
       return wrapInList(type)(state, dispatch);
     }
-    if (list.type === type) {
-      return liftListItem(schema.nodes.list_item)(state, dispatch);
-    }
-    if (dispatch) {
-      dispatch(state.tr.setNodeMarkup(list.pos, type));
-    }
+    dispatch?.(tr.scrollIntoView());
     return true;
   };
 }
 
 /** Link the selection to an address the user enters, or unlink it. */
 export const toggleLink: Command = (state, dispatch) => {
-  const type = schema.marks.link;
+  const type = state.schema.marks.link;
   if (markActive(state, type)) {
     return toggleMark(type)(state, dispatch);
   }
@@ -110,22 +171,26 @@ export const toggleLink: Command = (state, dispatch) => {
   return true;
 };
 
+function toggleMarkNamed(name: string): Command {
+  return (state, dispatch) => toggleMark(state.schema.marks[name])(state, dispatch);
+}
+
 const ITEMS: Record<ToolbarItemName, ToolbarItem> = {
   bold: {
     name: "bold",
     label: "Bold",
     key: "Mod-b",
     toggle: true,
-    run: toggleMark(schema.marks.strong),
-    isActive: (state) => markActive(state, schema.marks.strong),
+    run: toggleMarkNamed("strong"),
+    isActive: (state) => markActive(state, state.schema.marks.strong),
   },
   italic: {
     name: "italic",
     label: "Italic",
     key: "Mod-i",
     toggle: true,
-    run: toggleMark(schema.marks.em),
-    isActive: (state) => markActive(state, schema.marks.em),
+    run: toggleMarkNamed("em"),
+    isActive: (state) => markActive(state, state.schema.marks.em),
   },
   link: {
     name: "link",
@@ -133,23 +198,23 @@ const ITEMS: Record<ToolbarItemName, ToolbarItem> = {
     key: "Mod-k",
     toggle: true,
     run: toggleLink,
-    isActive: (state) => markActive(state, schema.marks.link),
+    isActive: (state) => markActive(state, state.schema.marks.link),
   },
   bulletList: {
     name: "bulletList",
     label: "Bulleted list",
     key: "Mod-Shift-8",
     toggle: true,
-    run: toggleList(schema.nodes.bullet_list),
-    isActive: (state) => currentList(state)?.type === schema.nodes.bullet_list,
+    run: toggleList("bullet_list"),
+    isActive: (state) => currentList(state)?.node.type.name === "bullet_list",
   },
   orderedList: {
     name: "orderedList",
     label: "Numbered list",
     key: "Mod-Shift-7",
     toggle: true,
-    run: toggleList(schema.nodes.ordered_list),
-    isActive: (state) => currentList(state)?.type === schema.nodes.ordered_list,
+    run: toggleList("ordered_list"),
+    isActive: (state) => currentList(state)?.node.type.name === "ordered_list",
   },
   undo: { name: "undo", label: "Undo", key: "Mod-z", toggle: false, run: undo },
   redo: { name: "redo", label: "Redo", key: "Mod-Shift-z", toggle: false, run: redo },

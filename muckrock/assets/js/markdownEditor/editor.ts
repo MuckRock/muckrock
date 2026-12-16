@@ -1,8 +1,7 @@
 import "prosemirror-view/style/prosemirror.css";
 
 import { mount, unmount } from "svelte";
-import type { NodeType } from "prosemirror-model";
-import { Slice } from "prosemirror-model";
+import { Slice, type NodeType, type Schema } from "prosemirror-model";
 import { EditorState, Plugin, type Command } from "prosemirror-state";
 import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
 import { baseKeymap, chainCommands, exitCode, toggleMark } from "prosemirror-commands";
@@ -19,9 +18,9 @@ import { liftListItem, sinkListItem, splitListItem } from "prosemirror-schema-li
 import MarkdownToolbar from "../../components/MarkdownToolbar.svelte";
 import { toggleLink, toggleList, toolbarItems, toolbarState, type ToolbarItemName } from "./commands";
 import { parseMarkdown, serializeMarkdown, type MarkdownProfile } from "./markdown";
-import { schema } from "./schema";
 
 export interface MarkdownEditorOptions {
+  /** `plain` also makes Enter insert a line break, as in a textarea */
   profile?: MarkdownProfile;
   /** Toolbar buttons, in order; none hides the toolbar */
   toolbar?: ToolbarItemName[];
@@ -38,38 +37,74 @@ export interface MarkdownEditor {
   destroy(): void;
 }
 
-const { nodes } = schema;
-
 let uid = 0;
 
 const insertHardBreak: Command = chainCommands(exitCode, (state, dispatch) => {
-  dispatch?.(state.tr.replaceSelectionWith(nodes.hard_break.create()).scrollIntoView());
+  dispatch?.(state.tr.replaceSelectionWith(state.schema.nodes.hard_break.create()).scrollIntoView());
   return true;
 });
 
-function listRules(): InputRule[] {
+/** Enter as in a textarea: a line break, or a paragraph break on an empty line. */
+const textareaEnter: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection;
+  if (!$from.parent.isTextblock || $from.parent.content.size === 0) {
+    return false;
+  }
+  if (empty && $from.nodeBefore?.type.name === "hard_break") {
+    const pos = $from.pos - 1;
+    dispatch?.(state.tr.delete(pos, $from.pos).split(pos).scrollIntoView());
+    return true;
+  }
+  return insertHardBreak(state, dispatch);
+};
+
+type ListAttrs = (match: RegExpMatchArray) => Record<string, unknown>;
+
+/** Start a list on a line that follows a line break, splitting it from the lines above. */
+function listAfterLineBreak(regexp: RegExp, type: NodeType, getAttrs: ListAttrs): InputRule {
+  return new InputRule(regexp, (state, match, start, end) => {
+    if (state.doc.resolve(start).parent.type.name !== "paragraph") {
+      return null;
+    }
+    // The match starts at the line break, which input rules read as U+FFFC
+    const tr = state.tr.delete(start, end).split(start);
+    const range = tr.doc.resolve(start + 2).blockRange();
+    if (!range) {
+      return null;
+    }
+    const listItem = state.schema.nodes.list_item;
+    return tr.wrap(range, [{ type, attrs: { ...getAttrs(match), joined: true } }, { type: listItem }]);
+  });
+}
+
+function listRules({ nodes }: Schema): InputRule[] {
+  const bullet: ListAttrs = (match) => ({ bullet: match[1] });
+  const ordered: ListAttrs = (match) => ({ order: Number(match[1]), delimiter: match[2] });
   return [
-    wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list, (match) => ({ bullet: match[1] })),
+    wrappingInputRule(/^\s*([-+*])\s$/, nodes.bullet_list, bullet),
     wrappingInputRule(
       /^(\d+)([.)])\s$/,
       nodes.ordered_list,
-      (match) => ({ order: Number(match[1]), delimiter: match[2] }),
+      ordered,
       (match, node) => node.childCount + node.attrs.order === Number(match[1]),
     ),
+    listAfterLineBreak(/\ufffc\s*([-+*])\s$/, nodes.bullet_list, bullet),
+    listAfterLineBreak(/\ufffc(\d+)([.)])\s$/, nodes.ordered_list, ordered),
   ];
 }
 
-function markdownRules(): InputRule[] {
+function markdownRules(schema: Schema): InputRule[] {
+  const { nodes } = schema;
   return [
-    ...listRules(),
+    ...listRules(schema),
     wrappingInputRule(/^\s*>\s$/, nodes.blockquote),
     textblockTypeInputRule(/^(#{1,6})\s$/, nodes.heading, (match) => ({ level: match[1].length })),
     textblockTypeInputRule(/^```$/, nodes.code_block),
   ];
 }
 
-function buildKeymap(profile: MarkdownProfile) {
-  const listItem: NodeType = nodes.list_item;
+function buildKeymap(schema: Schema, profile: MarkdownProfile) {
+  const listItem = schema.nodes.list_item;
   const keys: Record<string, Command> = {
     "Mod-z": undo,
     "Mod-y": redo,
@@ -78,10 +113,12 @@ function buildKeymap(profile: MarkdownProfile) {
     Enter: splitListItem(listItem),
     "Mod-[": liftListItem(listItem),
     "Mod-]": sinkListItem(listItem),
-    "Shift-Mod-8": toggleList(nodes.bullet_list),
-    "Shift-Mod-7": toggleList(nodes.ordered_list),
+    "Shift-Mod-8": toggleList("bullet_list"),
+    "Shift-Mod-7": toggleList("ordered_list"),
   };
-  if (profile === "markdown") {
+  if (profile === "plain") {
+    keys.Enter = chainCommands(splitListItem(listItem), textareaEnter);
+  } else {
     keys["Mod-b"] = toggleMark(schema.marks.strong);
     keys["Mod-i"] = toggleMark(schema.marks.em);
     keys["Mod-k"] = toggleLink;
@@ -141,6 +178,7 @@ export function mountMarkdownEditor(
   const fieldName = (label?.textContent ?? ariaLabel ?? "").trim();
   const errorId = `${id}-error`;
   let invalid = false;
+  let synced = textarea.value;
 
   const wrapper = document.createElement("div");
   wrapper.className = "markdown-editor";
@@ -190,11 +228,14 @@ export function mountMarkdownEditor(
   }
 
   function createState(text: string) {
+    const doc = parseMarkdown(text, profile);
     return EditorState.create({
-      doc: parseMarkdown(text, profile),
+      doc,
       plugins: [
-        inputRules({ rules: profile === "markdown" ? markdownRules() : listRules() }),
-        buildKeymap(profile),
+        inputRules({
+          rules: profile === "markdown" ? markdownRules(doc.type.schema) : listRules(doc.type.schema),
+        }),
+        buildKeymap(doc.type.schema, profile),
         keymap(baseKeymap),
         history(),
         ...(placeholder ? [placeholderPlugin(placeholder)] : []),
@@ -223,11 +264,11 @@ export function mountMarkdownEditor(
     },
     clipboardTextParser: (text) => Slice.maxOpen(parseMarkdown(text, profile).content),
     clipboardTextSerializer: (slice) =>
-      serializeMarkdown(nodes.doc.create(null, slice.content), profile),
+      serializeMarkdown(view.state.schema.topNodeType.create(null, slice.content), profile),
     dispatchTransaction(tr) {
       view.updateState(view.state.apply(tr));
       if (tr.docChanged) {
-        textarea.value = serializeMarkdown(view.state.doc, profile);
+        textarea.value = synced = serializeMarkdown(view.state.doc, profile);
         textarea.dispatchEvent(new Event("input", { bubbles: true }));
         if (invalid && textarea.checkValidity()) {
           setInvalid("");
@@ -243,24 +284,32 @@ export function mountMarkdownEditor(
     view.focus();
   };
   const onLabelClick = () => view.focus();
+  // Other scripts that set the textarea's value announce it with a change event
+  const onChange = () => {
+    if (textarea.value !== synced) {
+      editor.setMarkdown(textarea.value);
+    }
+  };
   textarea.addEventListener("invalid", onInvalid);
+  textarea.addEventListener("change", onChange);
   label?.addEventListener("click", onLabelClick);
 
   const display = textarea.style.display;
   textarea.style.display = "none";
   textarea.after(wrapper);
 
-  return {
+  const editor: MarkdownEditor = {
     view,
     getMarkdown: () => textarea.value,
     setMarkdown(text: string) {
       view.updateState(createState(text));
-      textarea.value = text;
+      textarea.value = synced = text;
     },
     focus: () => view.focus(),
     destroy() {
       const hadFocus = view.hasFocus();
       textarea.removeEventListener("invalid", onInvalid);
+      textarea.removeEventListener("change", onChange);
       label?.removeEventListener("click", onLabelClick);
       view.destroy();
       if (toolbarComponent) {
@@ -273,4 +322,5 @@ export function mountMarkdownEditor(
       }
     },
   };
+  return editor;
 }

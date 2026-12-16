@@ -7,7 +7,7 @@ Tests for the FOIA Composer
 # Django
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 # Third Party
 import pytest
@@ -282,3 +282,28 @@ class TestFOIAComposerForm(TestCase):
         """requested_docs exactly at the max length passes validation"""
         form = self._requested_docs_form("a" * settings.REQUESTED_DOCS_MAX_LENGTH)
         assert form.is_valid(), form.errors
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "setting, user_kind, expected",
+    [
+        ("off", "staff", False),
+        ("staff", "staff", True),
+        ("staff", "user", False),
+        ("staff", "anonymous", False),
+        ("all", "user", True),
+        ("all", "anonymous", True),
+    ],
+)
+def test_composer_editor_follows_setting(setting, user_kind, expected):
+    """The request text is marked for the editor only for the users the setting names"""
+    user = {
+        "staff": lambda: UserFactory(is_staff=True),
+        "user": UserFactory,
+        "anonymous": AnonymousUser,
+    }[user_kind]()
+    with override_settings(COMPOSER_MARKDOWN_EDITOR=setting):
+        form = BaseComposerForm(user=user, request=None)
+    rendered = str(form["requested_docs"])
+    assert ("data-markdown-editor" in rendered) is expected
