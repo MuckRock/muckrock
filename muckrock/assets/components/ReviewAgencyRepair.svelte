@@ -288,7 +288,7 @@
         {#if inPortal.length}
           <label class="repair-channels__filter">
             <input type="checkbox" bind:checked={hideInPortal} />
-            Hide requests likely already in a portal ({inPortal.length})
+            Hide requests likely already in the portal ({inPortal.length})
           </label>
         {/if}
         <button type="button" onclick={selectAllVisible}>
@@ -383,7 +383,7 @@
                 {channel.foias.length} request(s) routed here
                 {#if shownFoias.length < channel.foias.length}
                   ({channel.foias.length - shownFoias.length} likely already in
-                  a portal, hidden)
+                  the portal, hidden)
                 {/if}
               </summary>
               <table class="repair-requests">
@@ -518,7 +518,7 @@
           <label>
             <input type="checkbox" bind:checked={skipRefiling} />
             Don't file the {selectedInPortal} request{one ? "" : "s"} likely already
-            in a portal again; just send {one ? "its" : "their"} follow-ups there
+            in the portal again; just send {one ? "its" : "their"} follow-ups there
           </label>
           {#if !skipRefiling}
             <p class="repair-channel__warning">

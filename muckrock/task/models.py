@@ -722,7 +722,7 @@ class ReviewAgencyTask(Task):
 
         With a portal, the requests move to it instead of to an address, and
         no follow-up is sent: it would go through the portal too, doubling
-        every request's portal work.  Requests likely filed in a portal already
+        every request's portal work.  Requests likely filed in that portal already
         are pointed at it without being filed again, unless refile_in_portal.
         An email or snail mail repair leaves the agency's contact info alone;
         that is change_contact().
@@ -763,7 +763,9 @@ class ReviewAgencyTask(Task):
 
         resends, rerouted, skipped = [], [], []
         if portal is not None:
-            already_filed = set() if refile_in_portal else filed_in_portal(foias)
+            already_filed = (
+                set() if refile_in_portal else filed_in_portal(foias, portal)
+            )
             resends, rerouted, skipped = cls._portal_resends(foias, already_filed)
             # A skipped request stays on its channel, so it was not moved
             moved_by_channel.subtract(foia.email_id for foia in skipped)

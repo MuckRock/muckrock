@@ -15,13 +15,15 @@ command to fix rather than something this layer should hide.
 """
 
 # Django
-from django.db.models import Count, Max, OuterRef, Q, Subquery
+from django.db.models import Count, DateTimeField, Max, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
 # Standard Library
+import re
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 # MuckRock
 from muckrock.communication.models import (
@@ -240,10 +242,14 @@ def agency_channels(agency):
                 "communications__datetime",
                 filter=Q(communications__response=True),
             ),
-            first_portal_activity=Subquery(
-                _portal_activity(foia=OuterRef("pk"))
-                .order_by("sent_datetime")
-                .values("sent_datetime")[:1]
+            first_portal_activity=(
+                Subquery(
+                    _portal_activity(agency.portal, foia=OuterRef("pk"))
+                    .order_by("sent_datetime")
+                    .values("sent_datetime")[:1]
+                )
+                if agency.portal is not None
+                else Value(None, output_field=DateTimeField())
             ),
         )
     )
@@ -298,21 +304,24 @@ def agency_channels(agency):
 agency_channels.__query_count__ = 4
 
 
-def _portal_activity(**foia_filter):
-    """Communications through a portal on some requests
+def _portal_activity(portal, **foia_filter):
+    """Communications on some requests through this portal
 
-    Any at all means the request is likely filed there already, and a portal
-    move would file it a second time.
+    Any at all means the request is likely filed there already, and a move to
+    the portal would file it a second time.  Matched by host rather than by
+    row: some portals have several rows, with different URLs on one host.
     """
+    host = urlparse(portal.url).hostname or ""
     return PortalCommunication.objects.filter(
-        **{"communication__%s" % key: value for key, value in foia_filter.items()}
+        portal__url__iregex=r"^https?://%s([:/?#]|$)" % re.escape(host),
+        **{"communication__%s" % key: value for key, value in foia_filter.items()},
     )
 
 
-def filed_in_portal(foias):
-    """The pks of the requests likely filed in a portal already"""
+def filed_in_portal(foias, portal):
+    """The pks of the requests likely filed in this portal already"""
     return set(
-        _portal_activity(foia__in=foias).values_list(
+        _portal_activity(portal, foia__in=foias).values_list(
             "communication__foia_id", flat=True
         )
     )

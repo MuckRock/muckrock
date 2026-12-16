@@ -71,6 +71,18 @@ class TestPortalReroute(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
         self.filed.refresh_from_db()
         assert self.filed.portal == self.agency.portal
 
+    def test_history_on_another_portal_is_filed(self, _mock_delay):
+        """An agency that switched portals has not got the request in its new one"""
+        self.agency.portal = Portal.objects.create(
+            url="https://securefoia.state.gov", name="State Secure", type="other"
+        )
+        self.agency.save()
+        self.move()
+        tasks = PortalTask.objects.all()
+        assert sorted(t.communication_id for t in tasks) == sorted(
+            c.pk for c in self.comms
+        )
+
     def test_a_staffer_can_file_it_again(self, _mock_delay):
         """Every request gets a Portal Task, as before"""
         self.move(refile_in_portal="on")

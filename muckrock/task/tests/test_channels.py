@@ -469,6 +469,8 @@ class TestLikelyInPortal(TestCase):
         self.portal = Portal.objects.create(
             url="https://pal.foia.state.gov", name="State PAL", type="other"
         )
+        self.agency.portal = self.portal
+        self.agency.save()
 
     def make_foia(self, **kwargs):
         """An open request stuck on the broken address"""
@@ -481,12 +483,12 @@ class TestLikelyInPortal(TestCase):
         (channel,) = serialize_channels(self.agency)["channels"]
         return next(row for row in channel["foias"] if row["id"] == foia.pk)
 
-    def add_portal_comm(self, foia, direction, days_ago):
-        """Record a communication through the portal"""
+    def add_portal_comm(self, foia, direction="outgoing", days_ago=1, portal=None):
+        """Record a communication through a portal, the agency's by default"""
         PortalCommunication.objects.create(
             communication=FOIACommunicationFactory(foia=foia),
             sent_datetime=timezone.now() - timedelta(days=days_ago),
-            portal=self.portal,
+            portal=portal or self.portal,
             direction=direction,
         )
 
@@ -498,6 +500,36 @@ class TestLikelyInPortal(TestCase):
         row = self.payload_foia(foia)
         first = timezone.now() - timedelta(days=300)
         assert row["first_portal_activity"][:10] == first.date().isoformat()
+
+    def test_history_on_another_portal_is_not_marked(self):
+        """Filed in the agency's old portal, so not yet in its current one"""
+        foia = self.make_foia()
+        old = Portal.objects.create(
+            url="https://foia.state.gov/Request/Submit.aspx",
+            name="State FOIA",
+            type="other",
+        )
+        self.add_portal_comm(foia, portal=old)
+        assert self.payload_foia(foia)["first_portal_activity"] is None
+
+    def test_another_row_for_the_same_portal_counts(self):
+        """Duplicate rows for one portal share its host"""
+        foia = self.make_foia()
+        duplicate = Portal.objects.create(
+            url="https://PAL.foia.state.gov/app/Home.aspx",
+            name="State PAL (old row)",
+            type="other",
+        )
+        self.add_portal_comm(foia, portal=duplicate)
+        assert self.payload_foia(foia)["first_portal_activity"] is not None
+
+    def test_nothing_is_marked_without_an_agency_portal(self):
+        """A move would add the portal, so there is none to compare yet"""
+        self.agency.portal = None
+        self.agency.save()
+        foia = self.make_foia()
+        self.add_portal_comm(foia)
+        assert self.payload_foia(foia)["first_portal_activity"] is None
 
     def test_request_with_no_portal_history_is_not_marked(self):
         """Only email so far, so a portal move is its first filing there"""
