@@ -311,7 +311,7 @@ class TestFOIATemplateQuerySet(TestCase):
 
 
 class TestFOIATemplate(TestCase):
-    """Test the FOIATemplate helpers the request editor uses"""
+    """Test the FOIATemplate helpers the letter preview uses"""
 
     def setUp(self):
         self.user = UserFactory(profile__full_name="John Doe")
@@ -320,18 +320,8 @@ class TestFOIATemplate(TestCase):
             jurisdiction=StateJurisdictionFactory(law__shortname="MPRL"),
         )
         self.template = FOIATemplateFactory(
-            template=(
-                "Dear { agency name }:\r\n\r\n{ requested docs }\r\n\r\n{ closing }"
-            )
+            template="Dear { agency name }:\n\n{ requested docs }\n\n{ closing }"
         )
-
-    def test_split_returns_the_text_around_requested_docs(self):
-        """The text either side of the marker, with newline line endings"""
-        assert self.template.split() == ("Dear { agency name }:", "{ closing }")
-
-    def test_split_without_requested_docs(self):
-        """A template with no requested docs marker can't be split"""
-        assert FOIATemplate(template="No marker").split() is None
 
     def test_preview_values_for_an_agency(self):
         """Each placeholder's value in a request to the agency, by tag name"""

@@ -61,19 +61,11 @@
     font-size: var(--size-2);
 }
 
-.markdown-editor__header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2px calc(var(--vr) / 2);
-    border-bottom: var(--border-width) solid var(--color-grey-7);
-}
-
 .markdown-toolbar {
     display: flex;
     gap: 2px;
     padding: 2px;
+    border-bottom: var(--border-width) solid var(--color-grey-7);
 }
 
 .markdown-toolbar__button {
@@ -128,51 +120,4 @@
     background: var(--color-white-darken-2);
     color: var(--color-grey-2);
     white-space: pre-wrap;
-
-    &.is-preview {
-        border-style: solid;
-        border-color: var(--color-blue-light);
-        background: var(--color-blue-light);
-        color: var(--color-blue-dark);
-    }
-}
-
-.request-template__language {
-    color: var(--color-grey-3);
-}
-
-.request-template__placeholder {
-    color: var(--color-grey-4);
-    pointer-events: none;
-    user-select: none;
-}
-
-.request-template__status {
-    margin: 0;
-    padding: calc(var(--vr) / 4) var(--vr);
-    font-size: var(--size-2);
-    &:empty {
-        display: none;
-    }
-}
-
-.template-preview {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-    margin: 0;
-    padding: 2px calc(var(--vr) / 2);
-    font-size: var(--size-2);
-    font-weight: normal;
-
-    &[hidden] {
-        display: none;
-    }
-    select {
-        width: auto;
-        max-width: 16rem;
-        margin: 0;
-        padding: 0.125rem 0.25rem;
-        font-size: inherit;
-    }
 }

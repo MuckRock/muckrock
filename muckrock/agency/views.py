@@ -180,36 +180,52 @@ def boilerplate(request):
 
 
 def template_language(request):
-    """The request template, with its placeholders, for the given agencies, and
-    what each placeholder becomes for each agency"""
+    """Each request template the given agencies use, which one each agency gets,
+    and what each placeholder becomes for each agency"""
     agency_pks = [pk for pk in request.GET.getlist("agencies") if pk.isdigit()]
     agencies = list(
         Agency.objects.filter(pk__in=agency_pks).select_related(
             "jurisdiction__parent__law", "jurisdiction__law"
         )
     )
-    template = FOIATemplate.objects.for_agencies(agencies)
-    parts = template.split() if template else None
+    by_jurisdiction = {}
+    for agency in agencies:
+        if agency.jurisdiction_id not in by_jurisdiction:
+            by_jurisdiction[agency.jurisdiction_id] = (
+                FOIATemplate.objects.for_jurisdiction(agency.jurisdiction)
+            )
+    editable = FOIATemplate.objects.for_agencies(agencies)
+    templates = {t.pk: t for t in [editable, *by_jurisdiction.values()] if t}
+
+    def agency_data(agency):
+        template = by_jurisdiction[agency.jurisdiction_id]
+        return {
+            "id": agency.pk,
+            "name": agency.name,
+            "template": template.pk if template else None,
+            "values": (
+                template.preview_values(agency, request.user) if template else {}
+            ),
+        }
+
     return JsonResponse(
         {
-            "intro": parts[0] if parts else None,
-            "outro": parts[1] if parts else None,
             "tags": [
                 {"name": name, "description": description}
                 for name, description in TEMPLATE_TAGS.items()
             ],
-            "agencies": [
+            "editable": editable.pk if editable else None,
+            "templates": [
                 {
-                    "id": agency.pk,
-                    "name": agency.name,
-                    "values": (
-                        template.preview_values(agency, request.user)
-                        if template
-                        else {}
+                    "id": template.pk,
+                    "jurisdiction": (
+                        template.jurisdiction.name if template.jurisdiction else None
                     ),
+                    "text": template.template.replace("\r\n", "\n"),
                 }
-                for agency in agencies
+                for template in templates.values()
             ],
+            "agencies": [agency_data(agency) for agency in agencies],
         }
     )
 

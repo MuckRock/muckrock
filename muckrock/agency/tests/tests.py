@@ -38,9 +38,12 @@ from muckrock.foia.factories import (
     FOIARequestFactory,
     FOIATemplateFactory,
 )
-from muckrock.foia.models import FOIATemplate
 from muckrock.foia.models.templates import TEMPLATE_TAGS
-from muckrock.jurisdiction.factories import LocalJurisdictionFactory
+from muckrock.jurisdiction.factories import (
+    FederalJurisdictionFactory,
+    LocalJurisdictionFactory,
+    StateJurisdictionFactory,
+)
 
 
 class TestAgencyUnit(TestCase):
@@ -270,41 +273,81 @@ class TestAgencyViews(TestCase):
         assert "{ closing }" in data["outro"]
 
     def test_template_language(self):
-        """The template keeps its placeholders, and each agency has their values"""
-        FOIATemplateFactory.create()
-        agency = AgencyFactory(name="Boston Police Department")
+        """Each agency gets its jurisdiction's template, with its own values"""
+        default = FOIATemplateFactory.create()
+        state = StateJurisdictionFactory(name="Massachusetts")
+        state_template = FOIATemplateFactory.create(
+            name="Massachusetts",
+            jurisdiction=state,
+            template="Dear { agency name }:\r\n\r\n{ requested docs }",
+        )
+        boston = AgencyFactory(
+            name="Boston Police Department",
+            jurisdiction=LocalJurisdictionFactory(parent=state),
+        )
+        federal = AgencyFactory(name="FBI", jurisdiction=FederalJurisdictionFactory())
         request = RequestFactory().get(
-            reverse("agency-template-language"), {"agencies": [agency.pk, "new"]}
+            reverse("agency-template-language"),
+            {"agencies": [boston.pk, federal.pk, "new"]},
         )
         request.user = UserFactory(profile__full_name="John Doe")
         data = json.loads(template_language(request).content)
-        assert data["intro"].startswith("To Whom It May Concern:\n\nPursuant to the")
-        assert "{ law name }" in data["intro"]
-        assert "\r" not in data["outro"]
-        assert data["outro"].endswith("{ closing }")
         assert {"name": "law name", "description": TEMPLATE_TAGS["law name"]} in data[
             "tags"
         ]
-        assert data["agencies"] == [
-            {
-                "id": agency.pk,
-                "name": "Boston Police Department",
-                "values": FOIATemplate.objects.first().preview_values(
-                    agency, request.user
-                ),
-            }
-        ]
-        assert data["agencies"][0]["values"]["agency name"] == (
-            "Boston Police Department"
+        assert data["editable"] == default.pk
+        templates = {template["id"]: template for template in data["templates"]}
+        assert templates.keys() == {default.pk, state_template.pk}
+        assert templates[default.pk]["jurisdiction"] is None
+        assert templates[state_template.pk] == {
+            "id": state_template.pk,
+            "jurisdiction": "Massachusetts",
+            "text": "Dear { agency name }:\n\n{ requested docs }",
+        }
+        agencies = {agency["name"]: agency for agency in data["agencies"]}
+        assert agencies["Boston Police Department"]["template"] == state_template.pk
+        assert agencies["Boston Police Department"]["values"] == (
+            state_template.preview_values(boston, request.user)
         )
+        assert agencies["FBI"]["template"] == default.pk
+        assert agencies["FBI"]["values"]["agency name"] == "FBI"
 
-    def test_template_language_without_a_template(self):
-        """With no template there is nothing to show around the request"""
+    def test_template_language_edits_one_agencys_own_template(self):
+        """A request to one agency starts editing from that agency's template"""
+        FOIATemplateFactory.create()
+        state = StateJurisdictionFactory()
+        state_template = FOIATemplateFactory.create(name="State", jurisdiction=state)
+        agency = AgencyFactory(jurisdiction=state)
+        request = RequestFactory().get(
+            reverse("agency-template-language"), {"agencies": [agency.pk]}
+        )
+        request.user = AnonymousUser()
+        data = json.loads(template_language(request).content)
+        assert data["editable"] == state_template.pk
+        assert [template["id"] for template in data["templates"]] == [state_template.pk]
+
+    def test_template_language_without_agencies(self):
+        """With no agencies chosen, only the default template is shown"""
+        default = FOIATemplateFactory.create()
         request = RequestFactory().get(reverse("agency-template-language"))
         request.user = AnonymousUser()
         data = json.loads(template_language(request).content)
-        assert data["intro"] is None
-        assert data["outro"] is None
+        assert data["editable"] == default.pk
+        assert [template["id"] for template in data["templates"]] == [default.pk]
+        assert data["agencies"] == []
+
+    def test_template_language_without_a_template(self):
+        """With no templates there is no letter to show"""
+        agency = AgencyFactory()
+        request = RequestFactory().get(
+            reverse("agency-template-language"), {"agencies": [agency.pk]}
+        )
+        request.user = AnonymousUser()
+        data = json.loads(template_language(request).content)
+        assert data["editable"] is None
+        assert data["templates"] == []
+        assert data["agencies"][0]["template"] is None
+        assert data["agencies"][0]["values"] == {}
 
     def test_contact_info_anonymous(self):
         """Test the contact_info ajax view"""

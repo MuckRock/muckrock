@@ -17,13 +17,18 @@ function renderComposer(attrs = "data-markdown-editor") {
     </form>`;
 }
 
-const TEMPLATE = { intro: "Hello,", outro: "Thanks", tags: [], agencies: [] };
+const LANGUAGE = {
+  tags: [],
+  editable: 1,
+  templates: [{ id: 1, jurisdiction: null, text: "Hello,\n\n{ requested docs }\n\nThanks" }],
+  agencies: [],
+};
 
 beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => TEMPLATE })),
+    vi.fn(async () => ({ ok: true, json: async () => LANGUAGE })),
   );
 });
 afterEach(() => {
@@ -47,10 +52,14 @@ describe("setUpComposerEditor", () => {
     expect(toggle().textContent).toBe("Switch to plain text");
   });
 
-  it("loads the template for the chosen agencies, and again when they change", async () => {
+  it("previews the letter for the chosen agencies, and again when they change", async () => {
     renderComposer();
     const composer = setUpComposerEditor(["3"]);
-    await vi.waitFor(() => expect(editorShown()).toBe(true));
+    await vi.waitFor(() => expect(document.querySelector(".letter-preview__letter")).not.toBeNull());
+    expect(document.querySelector("fieldset + .letter-preview-container")).not.toBeNull();
+    expect(document.querySelector(".letter-preview__letter").textContent).toBe(
+      "Hello,\n\nPlease send:\n- emails\n\nThanks",
+    );
     expect(fetch).toHaveBeenLastCalledWith("/agency/template-language/?agencies=3", expect.anything());
     composer.setAgencies(["3", "4"]);
     expect(fetch).toHaveBeenLastCalledWith(
@@ -72,7 +81,7 @@ describe("setUpComposerEditor", () => {
     setUpComposerEditor([]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(editorShown()).toBe(false);
-    expect(toggle().textContent).toBe("Switch to the request editor");
+    expect(toggle().textContent).toBe("Switch to list formatting");
   });
 
   it("switches back to the editor", async () => {

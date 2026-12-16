@@ -144,16 +144,6 @@ class FOIATemplate(models.Model):
             values.pop("closing", None)
         return values
 
-    def split(self):
-        """The text before and after { requested docs }, or None if it's missing
-
-        Line endings are normalized to newlines.
-        """
-        parts = self.template.replace("\r\n", "\n").split(REQUESTED_DOCS_TAG)
-        if len(parts) != 2:
-            return None
-        return parts[0].strip(), parts[1].strip()
-
     def render_generic(self, user, requested_docs, **kwargs):
         """Render this template in a generic manner"""
         if not kwargs.get("html"):
