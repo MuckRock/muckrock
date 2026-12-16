@@ -1,6 +1,8 @@
 import { Schema, type NodeSpec } from "prosemirror-model";
 import { schema as base } from "prosemirror-markdown";
 
+import { templateTag } from "./templateTags";
+
 const baseNodes = base.spec.nodes;
 
 const bulletList: NodeSpec = {
@@ -76,10 +78,13 @@ const PLAIN_TEXT_NODES = [
 ];
 
 /**
- * Paragraphs, line breaks and lists only, for text sent as typed.
+ * Paragraphs, line breaks, lists and template placeholders only, for text sent as typed.
  *
  * Pasted or dropped formatting has nowhere to go, so it can't be saved.
  */
 export const plainSchema = new Schema({
-  nodes: Object.fromEntries(PLAIN_TEXT_NODES.map((name) => [name, schema.spec.nodes.get(name)!])),
+  nodes: {
+    ...Object.fromEntries(PLAIN_TEXT_NODES.map((name) => [name, schema.spec.nodes.get(name)!])),
+    template_tag: templateTag,
+  },
 });

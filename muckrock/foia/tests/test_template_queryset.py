@@ -293,3 +293,67 @@ class TestFOIATemplateQuerySet(TestCase):
 
         # Should use first template by pk (the original generic_template)
         assert "To Whom It May Concern" in result
+
+    @pytest.mark.django_db
+    def test_for_agencies_uses_the_jurisdiction_template_for_one_agency(self):
+        """One agency gets its jurisdiction's template"""
+        assert (
+            FOIATemplate.objects.for_agencies([self.agency])
+            == self.jurisdiction_template
+        )
+
+    @pytest.mark.django_db
+    def test_for_agencies_uses_the_default_template_for_several_agencies(self):
+        """Several agencies get the default template, as the composer shows them"""
+        agencies = [self.agency, AgencyFactory()]
+        assert FOIATemplate.objects.for_agencies(agencies) == self.generic_template
+        assert FOIATemplate.objects.for_agencies([]) == self.generic_template
+
+
+class TestFOIATemplate(TestCase):
+    """Test the FOIATemplate helpers the request editor uses"""
+
+    def setUp(self):
+        self.user = UserFactory(profile__full_name="John Doe")
+        self.agency = AgencyFactory(
+            name="Boston Police Department",
+            jurisdiction=StateJurisdictionFactory(law__shortname="MPRL"),
+        )
+        self.template = FOIATemplateFactory(
+            template=(
+                "Dear { agency name }:\r\n\r\n{ requested docs }\r\n\r\n{ closing }"
+            )
+        )
+
+    def test_split_returns_the_text_around_requested_docs(self):
+        """The text either side of the marker, with newline line endings"""
+        assert self.template.split() == ("Dear { agency name }:", "{ closing }")
+
+    def test_split_without_requested_docs(self):
+        """A template with no requested docs marker can't be split"""
+        assert FOIATemplate(template="No marker").split() is None
+
+    def test_preview_values_for_an_agency(self):
+        """Each placeholder's value in a request to the agency, by tag name"""
+        values = self.template.preview_values(self.agency, self.user)
+        assert values["agency name"] == "Boston Police Department"
+        assert values["short name"] == "MPRL"
+        assert values["law name"] == self.agency.jurisdiction.get_law_name()
+        assert values["days"] == self.agency.jurisdiction.get_days()
+        assert values["name"] == "John Doe"
+        assert values["closing"] == "Sincerely,\n\nJohn Doe"
+        assert "requested docs" not in values
+
+    def test_preview_values_leave_out_the_name_when_a_proxy_files(self):
+        """The requester isn't known in advance for agencies that need a proxy"""
+        self.agency.requires_proxy = True
+        values = self.template.preview_values(self.agency, self.user)
+        assert "name" not in values
+        assert "closing" not in values
+        assert values["agency name"] == "Boston Police Department"
+
+    def test_preview_values_for_an_anonymous_user(self):
+        """An anonymous user has no name to preview"""
+        values = self.template.preview_values(self.agency, AnonymousUser())
+        assert "name" not in values
+        assert "closing" not in values

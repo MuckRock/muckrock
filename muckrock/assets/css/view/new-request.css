@@ -109,8 +109,11 @@
     .edited-boilerplate .requested_docs textarea {
       height: 35em;
     }
-    .edited-boilerplate .requested_docs .markdown-editor__content {
-      min-height: 35em;
+    /* The request editor shows the template language itself */
+    .has-request-template {
+      .document-boilerplate, .tags-explanation, fieldset.edited_boilerplate {
+        display: none;
+      }
     }
     .agencies {
         margin: 0;

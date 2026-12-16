@@ -44,6 +44,7 @@ from muckrock.core.views import (
 )
 from muckrock.foia.filters import FOIAFileFilterSet
 from muckrock.foia.models import FOIAFile, FOIALogEntry, FOIATemplate
+from muckrock.foia.models.templates import TEMPLATE_TAGS
 from muckrock.jurisdiction.forms import FlagForm
 from muckrock.jurisdiction.models import Jurisdiction
 from muckrock.task.models import FlaggedTask, ReviewAgencyTask
@@ -175,6 +176,41 @@ def boilerplate(request):
     )
     return JsonResponse(
         {"intro": linebreaks(intro.strip()), "outro": linebreaks(outro.strip())}
+    )
+
+
+def template_language(request):
+    """The request template, with its placeholders, for the given agencies, and
+    what each placeholder becomes for each agency"""
+    agency_pks = [pk for pk in request.GET.getlist("agencies") if pk.isdigit()]
+    agencies = list(
+        Agency.objects.filter(pk__in=agency_pks).select_related(
+            "jurisdiction__parent__law", "jurisdiction__law"
+        )
+    )
+    template = FOIATemplate.objects.for_agencies(agencies)
+    parts = template.split() if template else None
+    return JsonResponse(
+        {
+            "intro": parts[0] if parts else None,
+            "outro": parts[1] if parts else None,
+            "tags": [
+                {"name": name, "description": description}
+                for name, description in TEMPLATE_TAGS.items()
+            ],
+            "agencies": [
+                {
+                    "id": agency.pk,
+                    "name": agency.name,
+                    "values": (
+                        template.preview_values(agency, request.user)
+                        if template
+                        else {}
+                    ),
+                }
+                for agency in agencies
+            ],
+        }
     )
 
 

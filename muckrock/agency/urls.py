@@ -31,6 +31,11 @@ urlpatterns = [
     re_path(r"^%s/flag/$" % agency_url, views.redirect_flag, name="agency-flag"),
     re_path(r"^boilerplate/$", views.boilerplate, name="agency-boilerplate"),
     re_path(
+        r"^template-language/$",
+        views.template_language,
+        name="agency-template-language",
+    ),
+    re_path(
         r"^contact-info/(?P<idx>\d+)/$", views.contact_info, name="agency-contact-info"
     ),
     re_path(r"^merge/$", views.MergeAgency.as_view(), name="agency-merge"),

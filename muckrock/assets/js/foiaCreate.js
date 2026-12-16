@@ -107,6 +107,9 @@ $(document).ready(function(){
   $("#id_num_requests").trigger("change");
 
   agencyWidget.on("select2:select select2:unselect select2:clear", function(){
+    if (composerEditor) {
+      composerEditor.setAgencies(agencyWidget.val() || []);
+    }
     // get boilerplate language for selected agencies
     $.ajax({
       url: "/agency/boilerplate/",
@@ -323,7 +326,7 @@ $(document).ready(function(){
     }
   });
 
-  setUpComposerEditor();
+  var composerEditor = setUpComposerEditor(agencyWidget.val() || []);
 
   $("#id_requested_docs").on("input propertychange change", function() {
     var padding = parseFloat($(this).css('padding-top')) + parseFloat($(this).css('padding-bottom'));

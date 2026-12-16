@@ -10,13 +10,15 @@ import {
 } from "prosemirror-markdown";
 
 import { plainSchema, schema } from "./schema";
+import { tagText, templateTagRule } from "./templateTags";
 
 /**
  * How text in a field is read.
  *
  * - `markdown`: CommonMark, as the server's `commonmark` filter renders it.
- * - `plain`: plain text sent as typed, where only lists and line breaks are
- *   structure. Nothing is escaped, so the saved text is exactly what was typed.
+ * - `plain`: request text sent as typed, where only lists, line breaks and
+ *   template placeholders such as `{ law name }` are structure. Nothing is
+ *   escaped, so the saved text is exactly what was typed.
  */
 export type MarkdownProfile = "markdown" | "plain";
 
@@ -42,7 +44,9 @@ const PLAIN_TEXT_DISABLED_RULES = [
 
 function tokenizer(profile: MarkdownProfile): MarkdownIt {
   if (profile === "plain") {
-    return MarkdownIt("commonmark", { html: false }).disable(PLAIN_TEXT_DISABLED_RULES);
+    return MarkdownIt("commonmark", { html: false })
+      .disable(PLAIN_TEXT_DISABLED_RULES)
+      .use(templateTagRule);
   }
   return MarkdownIt("commonmark", { html: true });
 }
@@ -98,11 +102,14 @@ function isTight(tokens: Token[], i: number): boolean {
   return false;
 }
 
-const PLAIN_TEXT_TOKENS = Object.fromEntries(
-  ["paragraph", "list_item", "bullet_list", "ordered_list", "hardbreak", "softbreak"].map(
-    (name) => [name, TOKENS[name as keyof typeof TOKENS]],
+const PLAIN_TEXT_TOKENS = {
+  ...Object.fromEntries(
+    ["paragraph", "list_item", "bullet_list", "ordered_list", "hardbreak", "softbreak"].map(
+      (name) => [name, TOKENS[name as keyof typeof TOKENS]],
+    ),
   ),
-);
+  template_tag: { node: "template_tag", getAttrs: (tok: Token) => ({ name: tok.meta.name }) },
+};
 
 function nextIsJoinedList(parent: Node, index: number): boolean {
   const next = index + 1 < parent.childCount ? parent.child(index + 1) : null;
@@ -141,6 +148,9 @@ const NODES = {
   },
   html_inline(state: MarkdownSerializerState, node: Node) {
     state.write(node.attrs.html);
+  },
+  template_tag(state: MarkdownSerializerState, node: Node) {
+    state.write(tagText(node.attrs.name));
   },
 };
 

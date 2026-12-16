@@ -1,4 +1,4 @@
-import type { MarkdownEditor } from "./markdownEditor/editor";
+import type { RequestEditor } from "./markdownEditor/requestEditor";
 
 const PLAIN_TEXT_PREFERENCE = "composer-plain-text";
 
@@ -22,42 +22,52 @@ function setPrefersPlainText(plain: boolean) {
   }
 }
 
+export interface ComposerEditor {
+  /** Show the template language and previews for the chosen agencies. */
+  setAgencies(ids: string[]): void;
+}
+
 /**
- * Give the composer's request text a list toolbar, where the server enabled it.
+ * Show the whole request in an editor with a list toolbar, where the server enabled it.
  *
  * The text is still sent to agencies as typed. A button switches back to the
  * plain textarea, and the choice is remembered in this browser.
  */
-export function setUpComposerEditor(): void {
+export function setUpComposerEditor(agencyIds: string[]): ComposerEditor | null {
   const textarea = document.querySelector<HTMLTextAreaElement>("textarea[data-markdown-editor]");
   if (!textarea) {
-    return;
+    return null;
   }
-  let editor: MarkdownEditor | null = null;
+  let request: RequestEditor | null = null;
+  let mounting = false;
+  let agencies = agencyIds;
 
   const toggle = document.createElement("button");
   toggle.type = "button";
   toggle.className = "composer-editor-toggle";
   textarea.after(toggle);
   const showMode = () => {
-    toggle.textContent = editor ? "Switch to plain text" : "Switch to list formatting";
+    toggle.textContent = request ? "Switch to plain text" : "Switch to the request editor";
   };
 
   async function useEditor(focus: boolean) {
-    const { mountMarkdownEditor } = await import("./markdownEditor/editor");
-    editor = mountMarkdownEditor(textarea!, {
-      profile: "plain",
-      toolbar: ["bulletList", "orderedList", "undo", "redo"],
-    });
+    mounting = true;
+    const mountedFor = agencies;
+    const { mountRequestEditor } = await import("./markdownEditor/requestEditor");
+    request = await mountRequestEditor(textarea!, mountedFor);
+    mounting = false;
     showMode();
+    if (agencies !== mountedFor) {
+      request.setAgencies(agencies);
+    }
     if (focus) {
-      editor.focus();
+      request.editor.focus();
     }
   }
 
   function usePlainText(focus: boolean) {
-    editor?.destroy();
-    editor = null;
+    request?.destroy();
+    request = null;
     showMode();
     // Lets the composer resize the textarea to its text
     textarea!.dispatchEvent(new Event("change", { bubbles: true }));
@@ -67,8 +77,11 @@ export function setUpComposerEditor(): void {
   }
 
   toggle.addEventListener("click", () => {
-    setPrefersPlainText(!!editor);
-    if (editor) {
+    if (mounting) {
+      return;
+    }
+    setPrefersPlainText(!!request);
+    if (request) {
       usePlainText(true);
     } else {
       useEditor(true);
@@ -80,4 +93,11 @@ export function setUpComposerEditor(): void {
   } else {
     useEditor(false);
   }
+
+  return {
+    setAgencies(ids) {
+      agencies = ids;
+      request?.setAgencies(ids);
+    },
+  };
 }

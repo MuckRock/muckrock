@@ -17,7 +17,13 @@ import pytest
 # MuckRock
 from muckrock.agency.forms import AgencyForm
 from muckrock.agency.models import Agency
-from muckrock.agency.views import AgencyList, boilerplate, contact_info, detail
+from muckrock.agency.views import (
+    AgencyList,
+    boilerplate,
+    contact_info,
+    detail,
+    template_language,
+)
 from muckrock.communication.factories import EmailAddressFactory, PhoneNumberFactory
 from muckrock.core.factories import (
     AgencyEmailFactory,
@@ -32,6 +38,8 @@ from muckrock.foia.factories import (
     FOIARequestFactory,
     FOIATemplateFactory,
 )
+from muckrock.foia.models import FOIATemplate
+from muckrock.foia.models.templates import TEMPLATE_TAGS
 from muckrock.jurisdiction.factories import LocalJurisdictionFactory
 
 
@@ -260,6 +268,43 @@ class TestAgencyViews(TestCase):
         assert "{ law name }" in data["intro"]
         assert "{ days }" in data["outro"]
         assert "{ closing }" in data["outro"]
+
+    def test_template_language(self):
+        """The template keeps its placeholders, and each agency has their values"""
+        FOIATemplateFactory.create()
+        agency = AgencyFactory(name="Boston Police Department")
+        request = RequestFactory().get(
+            reverse("agency-template-language"), {"agencies": [agency.pk, "new"]}
+        )
+        request.user = UserFactory(profile__full_name="John Doe")
+        data = json.loads(template_language(request).content)
+        assert data["intro"].startswith("To Whom It May Concern:\n\nPursuant to the")
+        assert "{ law name }" in data["intro"]
+        assert "\r" not in data["outro"]
+        assert data["outro"].endswith("{ closing }")
+        assert {"name": "law name", "description": TEMPLATE_TAGS["law name"]} in data[
+            "tags"
+        ]
+        assert data["agencies"] == [
+            {
+                "id": agency.pk,
+                "name": "Boston Police Department",
+                "values": FOIATemplate.objects.first().preview_values(
+                    agency, request.user
+                ),
+            }
+        ]
+        assert data["agencies"][0]["values"]["agency name"] == (
+            "Boston Police Department"
+        )
+
+    def test_template_language_without_a_template(self):
+        """With no template there is nothing to show around the request"""
+        request = RequestFactory().get(reverse("agency-template-language"))
+        request.user = AnonymousUser()
+        data = json.loads(template_language(request).content)
+        assert data["intro"] is None
+        assert data["outro"] is None
 
     def test_contact_info_anonymous(self):
         """Test the contact_info ajax view"""

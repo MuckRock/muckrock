@@ -476,6 +476,28 @@ class FOIATemplateQuerySet(models.QuerySet):
 
         return template
 
+    def for_jurisdiction(self, jurisdiction):
+        """The template for requests in a jurisdiction: its own, its parent's,
+        or the default"""
+        template = self.filter(jurisdiction=jurisdiction).order_by("pk").first()
+        if template is None:
+            template = (
+                self.filter(jurisdiction=jurisdiction.parent).order_by("pk").first()
+            )
+        if template is None:
+            template = self.default()
+        return template
+
+    def default(self):
+        """The template for requests not tied to one jurisdiction"""
+        return self.filter(jurisdiction=None).order_by("pk").first()
+
+    def for_agencies(self, agencies):
+        """The template a composer to these agencies shows before it's edited"""
+        if len(agencies) == 1:
+            return self.for_jurisdiction(agencies[0].jurisdiction)
+        return self.default()
+
     def _render_single(self, agency, user, requested_docs, **kwargs):
         """Render the template for a single agency"""
         if kwargs.get("edited_boilerplate"):
@@ -485,13 +507,7 @@ class FOIATemplateQuerySet(models.QuerySet):
             jurisdiction = kwargs.get(
                 "jurisdiction", agency.jurisdiction if agency else None
             )
-            template = self.filter(jurisdiction=jurisdiction).order_by("pk").first()
-            if template is None:
-                template = (
-                    self.filter(jurisdiction=jurisdiction.parent).order_by("pk").first()
-                )
-            if template is None:
-                template = self.filter(jurisdiction=None).order_by("pk").first()
+            template = self.for_jurisdiction(jurisdiction)
         if template:
             return template.render(agency, user, requested_docs, **kwargs)
         return template
@@ -502,7 +518,7 @@ class FOIATemplateQuerySet(models.QuerySet):
             # if they edited the boilerplate, make a temporary template
             template = self.model(template=requested_docs)
         else:
-            template = self.filter(jurisdiction=None).order_by("pk").first()
+            template = self.default()
         if template:
             return template.render_generic(user, requested_docs, **kwargs)
         return template

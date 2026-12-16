@@ -1,9 +1,9 @@
 import "prosemirror-view/style/prosemirror.css";
 
 import { mount, unmount } from "svelte";
-import { Slice, type NodeType, type Schema } from "prosemirror-model";
+import { Slice, type Node, type NodeType, type Schema } from "prosemirror-model";
 import { EditorState, Plugin, type Command } from "prosemirror-state";
-import { Decoration, DecorationSet, EditorView } from "prosemirror-view";
+import { Decoration, DecorationSet, EditorView, type EditorProps } from "prosemirror-view";
 import { baseKeymap, chainCommands, exitCode, toggleMark } from "prosemirror-commands";
 import { history, redo, undo } from "prosemirror-history";
 import {
@@ -24,10 +24,18 @@ export interface MarkdownEditorOptions {
   profile?: MarkdownProfile;
   /** Toolbar buttons, in order; none hides the toolbar */
   toolbar?: ToolbarItemName[];
+  /** Build the document from the field's text, where the text isn't the whole document */
+  toDoc?: (text: string) => Node;
+  /** The field's text for the editor's state; the default writes the whole document */
+  toText?: (state: EditorState) => string;
+  plugins?: Plugin[];
+  nodeViews?: EditorProps["nodeViews"];
 }
 
 export interface MarkdownEditor {
   view: EditorView;
+  /** The editor's outermost element */
+  element: HTMLElement;
   /** The field's text, as it will be submitted. */
   getMarkdown(): string;
   /** Replace the editor's content and the field's text. */
@@ -167,7 +175,14 @@ function labelFor(textarea: HTMLTextAreaElement): HTMLLabelElement | null {
  */
 export function mountMarkdownEditor(
   textarea: HTMLTextAreaElement,
-  { profile = "markdown", toolbar = [] }: MarkdownEditorOptions = {},
+  {
+    profile = "markdown",
+    toolbar = [],
+    toDoc = (text) => parseMarkdown(text, profile),
+    toText = (state) => serializeMarkdown(state.doc, profile),
+    plugins = [],
+    nodeViews,
+  }: MarkdownEditorOptions = {},
 ): MarkdownEditor {
   const id = `markdown-editor-${++uid}`;
   const label = labelFor(textarea);
@@ -193,6 +208,7 @@ export function mountMarkdownEditor(
   let toolbarComponent: ReturnType<typeof mount> | null = null;
   if (items.length) {
     const toolbarTarget = document.createElement("div");
+    toolbarTarget.className = "markdown-editor__header";
     wrapper.append(toolbarTarget);
     toolbarComponent = mount(MarkdownToolbar, {
       target: toolbarTarget,
@@ -228,7 +244,7 @@ export function mountMarkdownEditor(
   }
 
   function createState(text: string) {
-    const doc = parseMarkdown(text, profile);
+    const doc = toDoc(text);
     return EditorState.create({
       doc,
       plugins: [
@@ -240,12 +256,14 @@ export function mountMarkdownEditor(
         history(),
         ...(placeholder ? [placeholderPlugin(placeholder)] : []),
         toolbarPlugin,
+        ...plugins,
       ],
     });
   }
 
   const view: EditorView = new EditorView(content, {
     state: createState(textarea.value),
+    nodeViews,
     attributes: () => {
       const attrs: Record<string, string> = {
         id: `${id}-content`,
@@ -267,8 +285,9 @@ export function mountMarkdownEditor(
       serializeMarkdown(view.state.schema.topNodeType.create(null, slice.content), profile),
     dispatchTransaction(tr) {
       view.updateState(view.state.apply(tr));
-      if (tr.docChanged) {
-        textarea.value = synced = serializeMarkdown(view.state.doc, profile);
+      const text = tr.docChanged ? toText(view.state) : synced;
+      if (text !== synced) {
+        textarea.value = synced = text;
         textarea.dispatchEvent(new Event("input", { bubbles: true }));
         if (invalid && textarea.checkValidity()) {
           setInvalid("");
@@ -300,6 +319,7 @@ export function mountMarkdownEditor(
 
   const editor: MarkdownEditor = {
     view,
+    element: wrapper,
     getMarkdown: () => textarea.value,
     setMarkdown(text: string) {
       view.updateState(createState(text));
