@@ -57,10 +57,10 @@ def prepare_mail(comm, address, switch, amount, num_msgs, *, retrying):
             return mail, None
 
     pdf = LobPDF(comm, comm.category, switch, amount=amount)
-    prepared_pdf, total_page_count, _files, mail = pdf.prepare(address, num_msgs)
+    prepared_pdf, _total_pages, _files, mail = pdf.prepare(address, num_msgs)
     if prepared_pdf is None:
         return None, "pdf"
-    if total_page_count > 12:
+    if pdf.truncated:
         return None, "page"
     return mail, None
 

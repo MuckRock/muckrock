@@ -101,7 +101,7 @@ def snail_mail_bulk_pdf_task(pdf_name, get, **kwargs):
         .preload_pdf(),
     ).qs[:100]
 
-    blank_pdf = FPDF()
+    blank_pdf = FPDF("P", "pt", "Letter")
     blank_pdf.add_page()
     blank = BytesIO(bytes(blank_pdf.output()))
     for snail in snails.iterator():
