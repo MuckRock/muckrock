@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fillLetter, groupName, groupsOf, groupText, sharedValues } from "./letter";
+import { fillLetter, groupsOf, groupText, sharedValues } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -98,13 +98,6 @@ describe("letters by group", () => {
       ["Massachusetts", [3]],
       ["Boston, MA", [1]],
     ]);
-  });
-
-  it("names a locality's letter after its agency when it has only one", () => {
-    const [police] = language.agencies;
-    expect(groupName(boston, [police])).toBe("Boston Police");
-    expect(groupName(boston, [police, agency(4, "Boston Mayor", 30)])).toBe("Boston, MA");
-    expect(groupName(language.groups[1], [proxied])).toBe("Massachusetts");
   });
 
   it("shares only the values every agency in a state gets", () => {

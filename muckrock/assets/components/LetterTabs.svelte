@@ -1,13 +1,13 @@
 <script>
   /**
-   * A tab for each letter the chosen agencies get: one per state, then one per
-   * locality with template language of its own. Each holds the letter in an
+   * A tab for each letter the chosen agencies get, named for its jurisdiction:
+   * one per state, then one per locality with template language of its own. Each holds the letter in an
    * editor, where the requester can change it and preview it as each agency
    * gets it.
    */
   import { tick } from "svelte";
 
-  import { agencyValues, groupName, groupsOf, groupText, isProxied, sharedValues } from "../js/letter";
+  import { agencyValues, groupsOf, groupText, isProxied, sharedValues } from "../js/letter";
   import { letterEditor } from "../js/letterEditor";
 
   let { id, onletter } = $props();
@@ -34,7 +34,7 @@
 
   let groups = $derived(language ? groupsOf(language) : []);
   let current = $derived(groups.find(({ group }) => group.id === selected) ?? groups[0]);
-  let name = $derived(current ? groupName(current.group, current.agencies) : "");
+  let name = $derived(current?.group.name ?? "");
   let descriptions = $derived(Object.fromEntries((language?.tags ?? []).map((tag) => [tag.name, tag.description])));
   let previewed = $derived.by(() => {
     if (!current) return null;
@@ -89,7 +89,7 @@
   {:else}
     {#if groups.length > 1}
       <div class="letter-preview__tabs" role="tablist" aria-labelledby="{id}-heading">
-        {#each groups as { group, agencies }, index (group.id)}
+        {#each groups as { group }, index (group.id)}
           <button
             type="button"
             role="tab"
@@ -101,7 +101,7 @@
             onclick={() => choose(group.id)}
             onkeydown={(event) => tabKeydown(event, index)}
           >
-            {groupName(group, agencies)}{#if group.id in letters}<span class="letter-preview__written">, edited</span>{/if}
+            {group.name}{#if group.id in letters}<span class="letter-preview__written">, edited</span>{/if}
           </button>
         {/each}
       </div>
