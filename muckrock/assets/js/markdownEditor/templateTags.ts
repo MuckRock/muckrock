@@ -1,7 +1,7 @@
 import type MarkdownIt from "markdown-it";
 import type { NodeSpec } from "prosemirror-model";
 
-/** Placeholders the server replaces in request text; see TEMPLATE_TAGS in foia/models/templates.py */
+/** Placeholders the server replaces in request text; see FOIATemplate._tags */
 export const TEMPLATE_TAG_NAMES = [
   "law name",
   "short name",
@@ -10,6 +10,7 @@ export const TEMPLATE_TAG_NAMES = [
   "waiver",
   "name",
   "closing",
+  "requested docs",
 ];
 
 const TAG = new RegExp(`^\\{ (${TEMPLATE_TAG_NAMES.join("|")}) \\}`);

@@ -503,6 +503,8 @@ class FOIATemplateQuerySet(models.QuerySet):
         if kwargs.get("edited_boilerplate"):
             # if they edited the boilerplate, make a temporary template
             template = self.model(template=requested_docs)
+        elif kwargs.get("letter"):
+            template = self.model(template=kwargs["letter"])
         else:
             jurisdiction = kwargs.get(
                 "jurisdiction", agency.jurisdiction if agency else None

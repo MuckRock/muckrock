@@ -126,44 +126,74 @@
       background: var(--color-grey-8);
       font-size: var(--size-3);
     }
-    .letter-preview__header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: calc(var(--vr) / 2) var(--vr);
-      margin-bottom: calc(var(--vr) / 2);
-    }
     .letter-preview__heading {
-      margin: 0;
+      margin: 0 0 calc(var(--vr) / 2);
       font-size: var(--size-3);
     }
-    .letter-preview__agency {
+    .letter-preview__tabs {
       display: flex;
-      align-items: center;
-      gap: 0.5em;
-      margin: 0;
+      flex-wrap: wrap;
+      gap: 2px;
+      border-bottom: 2px solid var(--color-grey-6);
+    }
+    .letter-preview__tab {
+      margin: 0 0 -2px;
+      padding: calc(var(--vr) / 4) calc(var(--vr) / 2);
+      border: 2px solid transparent;
+      border-radius: var(--border-radius) var(--border-radius) 0 0;
+      background: none;
+      box-shadow: none;
+      color: var(--color-grey-2);
       font-size: var(--size-2);
       font-weight: normal;
+      &:hover {
+        transform: none;
+        background: var(--color-white-darken-2);
+      }
+      &[aria-selected="true"] {
+        border-color: var(--color-grey-6) var(--color-grey-6) var(--color-white);
+        background: var(--color-white);
+        color: var(--color-grey-1);
+        font-weight: bold;
+      }
     }
-    .letter-preview__intro {
-      margin: 0 0 calc(var(--vr) / 2);
+    .letter-preview__written {
+      font-weight: normal;
+      font-style: italic;
     }
-    .letter-preview__state {
+    .letter-preview__panel {
+      padding: calc(var(--vr) / 2) 0 0;
+    }
+    .letter-preview__agency {
       margin: 0 0 calc(var(--vr) / 2);
+      font-size: var(--size-2);
+    }
+    /* Grey while read-only, white once the requester writes their own */
+    .letter-preview__editor .markdown-editor {
+      margin: 0;
+      &:has([contenteditable="true"]) {
+        background: var(--color-white);
+      }
+    }
+    .letter-preview__editor .markdown-editor__content {
+      max-height: 30em;
+      overflow-y: auto;
+      padding: var(--vr);
+      [contenteditable="false"] {
+        cursor: default;
+      }
+    }
+    .letter-preview__agency-letters {
+      margin: calc(var(--vr) / 2) 0 0;
+      font-size: var(--size-2);
       /* Normalize makes summary a block, which drops its disclosure triangle */
       summary {
         display: list-item;
-        padding: calc(var(--vr) / 4) 0;
         cursor: pointer;
       }
     }
-    .letter-preview__state-name {
-      font-weight: bold;
-    }
-    .letter-preview__agencies {
-      margin-left: 0.5em;
-      color: var(--color-grey-3);
+    .letter-preview__agency-name {
+      margin: calc(var(--vr) / 2) 0 calc(var(--vr) / 4);
       font-size: var(--size-2);
     }
     .letter-preview__letter {
@@ -177,6 +207,7 @@
     }
     .letter-preview__docs {
       background: var(--color-yellow-lighten-40);
+      white-space: pre-wrap;
       &.is-empty {
         color: var(--color-grey-4);
         font-style: italic;

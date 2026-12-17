@@ -29,8 +29,8 @@ export interface ComposerEditor {
 }
 
 /**
- * Give the composer's request text a list toolbar and a preview of each
- * agency's letter, where the server enabled it.
+ * Give the composer's request text a list toolbar, and a letter for each
+ * state the chosen agencies are in, where the server enabled it.
  *
  * The text is still sent to agencies as typed. A button switches back to the
  * plain textarea, and the choice is remembered in this browser.
@@ -91,10 +91,7 @@ export function setUpComposerEditor(agencyIds: string[]): ComposerEditor | null 
   }
 
   import("./letterPreview").then(({ mountLetterPreview }) => {
-    preview = mountLetterPreview(textarea, agencies, {
-      after: textarea.closest("fieldset") ?? toggle,
-      focus: () => (editor ? editor.focus() : textarea.focus()),
-    });
+    preview = mountLetterPreview(textarea, agencies, textarea.closest("fieldset") ?? toggle);
   });
 
   return {

@@ -281,6 +281,7 @@ class CreateComposer(MiniregMixin, GenericComposer, CreateView):
             "agencies": composer.agencies.all(),
             "tags": composer.tags.all(),
             "edited_boilerplate": composer.edited_boilerplate,
+            "letters": composer.letters,
             "parent": composer,
         }
         self.clone = composer

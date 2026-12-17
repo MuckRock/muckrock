@@ -7,6 +7,7 @@ Tests for the FOIA Composer
 # Django
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
+from django.http import QueryDict
 from django.test import TestCase, override_settings
 
 # Third Party
@@ -307,3 +308,58 @@ def test_composer_editor_follows_setting(setting, user_kind, expected):
         form = BaseComposerForm(user=user, request=None)
     rendered = str(form["requested_docs"])
     assert ("data-markdown-editor" in rendered) is expected
+
+
+@pytest.mark.django_db
+def test_composer_form_takes_letters_only_with_the_editor():
+    """Only the editor writes the requester's own letters"""
+    with override_settings(COMPOSER_MARKDOWN_EDITOR="off"):
+        assert (
+            "letters" not in BaseComposerForm(user=UserFactory(), request=None).fields
+        )
+    with override_settings(COMPOSER_MARKDOWN_EDITOR="all"):
+        assert "letters" in BaseComposerForm(user=UserFactory(), request=None).fields
+
+
+@pytest.mark.django_db
+@override_settings(COMPOSER_MARKDOWN_EDITOR="all")
+@pytest.mark.parametrize(
+    "posted, expected",
+    [
+        ('{"12": "Dear { agency name }", "13": "  "}', {"12": "Dear { agency name }"}),
+        (None, {"9": "Kept"}),
+        ('{"Texas": "Dear"}', "error"),
+        ('["Dear"]', "error"),
+    ],
+)
+def test_composer_form_cleans_letters(posted, expected):
+    """Letters are text by jurisdiction pk; blank ones are dropped, and a form
+    without them keeps the saved ones"""
+    composer = FOIAComposerFactory(letters={"9": "Kept"})
+    data = QueryDict(mutable=True)
+    data.update({"title": "Title", "action": "save"})
+    if posted is not None:
+        data["letters"] = posted
+    form = BaseComposerForm(data, instance=composer, user=composer.user, request=None)
+    form.is_valid()
+    if expected == "error":
+        assert "letters" in form.errors
+    else:
+        assert form.cleaned_data["letters"] == expected
+
+
+@pytest.mark.django_db
+def test_request_uses_its_states_letter():
+    """A request is filed with the requester's letter for its agency's state"""
+    agency = AgencyFactory(name="Boston Police Department")
+    composer = FOIAComposerFactory(
+        requested_docs="Emails",
+        letters={
+            str(
+                agency.jurisdiction.legal.pk
+            ): "Hi { agency name }:\n\n{ requested docs }"
+        },
+    )
+    foia = FOIARequestFactory(composer=composer, agency=agency)
+    comm = foia.create_initial_communication(composer.user, None)
+    assert comm.communication == "Hi Boston Police Department:\n\nEmails"

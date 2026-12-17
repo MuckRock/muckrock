@@ -9,12 +9,18 @@ export interface LetterTemplate {
   text: string;
 }
 
+/** A state, or the federal government, with the template its letter starts from */
+export interface LetterState {
+  id: number;
+  name: string;
+  template: number | null;
+}
+
 export interface LetterAgency {
   id: number;
   name: string;
-  /** The agency's state, or "Federal" */
-  state: string;
-  /** The template this agency gets, unless the requester edits it */
+  state: number;
+  /** The template this agency gets, unless the requester writes their own letter */
   template: number | null;
   /** Filled in as sent; the proxy filer's name is a stand-in */
   values: TagValues;
@@ -25,11 +31,13 @@ export interface LetterAgency {
 /** The agency endpoint's answer: see agency.views.template_language */
 export interface TemplateLanguage {
   tags: { name: string; description: string }[];
-  /** The template the requester starts from when editing the template language */
-  editable: number | null;
   templates: LetterTemplate[];
+  states: LetterState[];
   agencies: LetterAgency[];
 }
+
+/** The requester's own letters, by state id */
+export type Letters = Record<string, string>;
 
 /**
  * A run of a letter's text: template language, the requester's text, a
@@ -104,86 +112,45 @@ export function fillLetter(template: string, docs: string, values: TagValues): L
     .filter((part) => part.text || (part.kind === "docs" && !docs));
 }
 
-/** The agencies that share each template, in the order the agencies were chosen. */
-export function templateGroups({ templates, agencies }: TemplateLanguage) {
-  const groups = new Map<number, { template: LetterTemplate; agencies: LetterAgency[] }>();
-  for (const agency of agencies) {
-    const template = templates.find(({ id }) => id === agency.template);
-    if (template) {
-      if (!groups.has(template.id)) {
-        groups.set(template.id, { template, agencies: [] });
-      }
-      groups.get(template.id)!.agencies.push(agency);
-    }
-  }
-  return [...groups.values()];
+/** The chosen agencies in each state, in the order they were chosen. */
+export function statesOf({ states, agencies }: TemplateLanguage) {
+  return states
+    .map((state) => ({ state, agencies: agencies.filter((agency) => agency.state === state.id) }))
+    .filter(({ agencies }) => agencies.length)
+    .sort((a, b) => agencies.indexOf(a.agencies[0]) - agencies.indexOf(b.agencies[0]));
 }
 
-export const templateLabel = ({ jurisdiction }: LetterTemplate) =>
-  jurisdiction ? `${jurisdiction} template` : "Standard template";
-
-/**
- * The whole letter to start editing from, with the requester's text in place,
- * or null without a template.
- */
-export function editableText(language: TemplateLanguage, docs: string): string | null {
-  const template = language.templates.find(({ id }) => id === language.editable);
-  if (!template) {
-    return null;
-  }
-  const marker = tagText(REQUESTED_DOCS);
-  return template.text.includes(marker)
-    ? template.text.split(marker).join(docs)
-    : `${template.text}\n\n${docs}`;
+/** What each placeholder becomes for this agency. */
+export function agencyValues(agency: LetterAgency, noProxy: boolean): TagValues {
+  return noProxy ? { ...agency.values, ...agency.no_proxy_values } : agency.values;
 }
 
-/** A letter that one or more agencies in a state get, but for their names. */
-export interface StateLetter {
-  state: string;
-  agencies: LetterAgency[];
-  parts: LetterPart[];
-  /** Is a volunteer filer sending it? */
-  proxied: boolean;
+/** Will a volunteer filer send this agency's letter? */
+export const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no_proxy_values && !noProxy;
+
+/** The values every one of these agencies gets; the rest are filled in for each. */
+export function sharedValues(agencies: LetterAgency[], noProxy: boolean): TagValues {
+  const [first, ...rest] = agencies.map((agency) => agencyValues(agency, noProxy));
+  return Object.fromEntries(
+    Object.entries(first ?? {}).filter(([name, value]) => rest.every((values) => values[name] === value)),
+  );
 }
 
-/** Stands in for the agency's name in a letter that several agencies get */
-export const EACH_AGENCY_NAME = "[each agency’s name]";
+const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
+  templates.find((template) => template.id === id)?.text ?? null;
 
-const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no_proxy_values && !noProxy;
+/** The state's letter: the requester's own, or the state's template; null without either. */
+export function stateText(language: TemplateLanguage, state: LetterState, letters: Letters): string | null {
+  return letters[state.id] ?? templateText(language, state.template);
+}
 
-/**
- * The letters the agencies get, one for each state and set of differences,
- * in the order the agencies were chosen. Agencies without a template are left out.
- *
- * An edited letter is the requester's text for every agency.
- */
-export function stateLetters(
+/** The letter an agency gets, in parts, or null without a template. */
+export function agencyLetter(
   language: TemplateLanguage,
+  agency: LetterAgency,
   docs: string,
-  { edited = false, noProxy = false } = {},
-): StateLetter[] {
-  const letters = new Map<string, StateLetter>();
-  for (const agency of language.agencies) {
-    const template = edited ? docs : language.templates.find(({ id }) => id === agency.template)?.text;
-    if (template == null) {
-      continue;
-    }
-    const proxied = isProxied(agency, noProxy);
-    const values = proxied ? agency.values : { ...agency.values, ...agency.no_proxy_values };
-    const shared = fillLetter(template, docs, { ...values, "agency name": EACH_AGENCY_NAME });
-    const key = [agency.state, ...shared.map(({ text }) => text)].join("\u0000");
-    const letter = letters.get(key);
-    if (letter) {
-      letter.agencies.push(agency);
-      letter.parts = shared;
-    } else {
-      letters.set(key, {
-        state: agency.state,
-        agencies: [agency],
-        parts: fillLetter(template, docs, values),
-        proxied,
-      });
-    }
-  }
-  return [...letters.values()];
+  { letters = {}, noProxy = false }: { letters?: Letters; noProxy?: boolean } = {},
+): LetterPart[] | null {
+  const template = letters[agency.state] ?? templateText(language, agency.template);
+  return template == null ? null : fillLetter(template, docs, agencyValues(agency, noProxy));
 }

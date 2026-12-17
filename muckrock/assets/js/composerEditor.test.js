@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setUpComposerEditor } from "./composerEditor";
 
 const toggle = () => document.querySelector(".composer-editor-toggle");
-const editorShown = () => document.querySelector(".markdown-editor") !== null;
+const editorShown = () => document.querySelector(".requested_docs .markdown-editor") !== null;
 
 function renderComposer(attrs = "data-markdown-editor") {
   document.body.innerHTML = `
@@ -19,9 +19,9 @@ function renderComposer(attrs = "data-markdown-editor") {
 
 const LANGUAGE = {
   tags: [],
-  editable: 1,
   templates: [{ id: 1, jurisdiction: null, text: "Hello,\n\n{ requested docs }\n\nThanks" }],
-  agencies: [{ id: 3, name: "FBI", state: "Federal", template: 1, values: {}, no_proxy_values: null }],
+  states: [{ id: 20, name: "Federal", template: 1 }],
+  agencies: [{ id: 3, name: "FBI", state: 20, template: 1, values: {}, no_proxy_values: null }],
 };
 
 beforeEach(() => {
@@ -55,11 +55,10 @@ describe("setUpComposerEditor", () => {
   it("previews the letter for the chosen agencies, and again when they change", async () => {
     renderComposer();
     const composer = setUpComposerEditor(["3"]);
-    await vi.waitFor(() => expect(document.querySelector(".letter-preview__letter")).not.toBeNull());
+    const letter = () => document.querySelector(".letter-preview__editor .ProseMirror");
+    await vi.waitFor(() => expect(letter()).not.toBeNull());
     expect(document.querySelector("fieldset + .letter-preview-container")).not.toBeNull();
-    expect(document.querySelector(".letter-preview__letter").textContent).toBe(
-      "Hello,\n\nPlease send:\n- emails\n\nThanks",
-    );
+    expect(letter().textContent).toMatch(/^Hello,Please send:\s*- emailsThanks$/);
     expect(fetch).toHaveBeenLastCalledWith("/agency/template-language/?agencies=3", expect.anything());
     composer.setAgencies(["3", "4"]);
     expect(fetch).toHaveBeenLastCalledWith(

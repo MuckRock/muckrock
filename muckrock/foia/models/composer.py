@@ -65,6 +65,12 @@ class FOIAComposer(models.Model):
     agencies = models.ManyToManyField("agency.Agency", related_name="composers")
     requested_docs = models.TextField(blank=True)
     edited_boilerplate = models.BooleanField(default=False)
+    letters = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="The requester's own letters, by the pk of the state or federal "
+        "jurisdiction whose agencies get them",
+    )
     datetime_created = models.DateTimeField(default=timezone.now, db_index=True)
     datetime_submitted = models.DateTimeField(blank=True, null=True, db_index=True)
     embargo_status = models.CharField(
@@ -108,6 +114,10 @@ class FOIAComposer(models.Model):
             if agency.composers.count() == 1:
                 agency.delete()
         super().delete(*args, **kwargs)
+
+    def letter_for(self, agency):
+        """The requester's own letter for this agency's state, if they wrote one"""
+        return self.letters.get(str(agency.jurisdiction.legal.pk))
 
     def get_absolute_url(self):
         """The url for this object"""

@@ -1405,6 +1405,7 @@ class FOIARequest(models.Model):
             from_user,
             self.composer.requested_docs,
             edited_boilerplate=self.composer.edited_boilerplate,
+            letter=self.composer.letter_for(self.agency),
             proxy=proxy,
         )
         comm = self.communications.create(

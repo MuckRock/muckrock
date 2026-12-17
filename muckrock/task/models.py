@@ -1489,6 +1489,7 @@ class NewAgencyTask(Task):
                     foia.user,
                     foia.composer.requested_docs,
                     edited_boilerplate=foia.composer.edited_boilerplate,
+                    letter=foia.composer.letter_for(foia.agency),
                     proxy=proxy_info.get("from_user"),
                 )
                 comm.save()

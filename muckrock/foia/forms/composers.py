@@ -22,6 +22,9 @@ from muckrock.foia.forms.comms import ContactInfoForm
 from muckrock.foia.models import FOIAComposer
 from muckrock.foia.utils import filing_blocked_message
 
+# More states than a request could go to
+MAX_LETTERS = 60
+
 
 def use_composer_editor(user):
     """Does this user get the editor with a list toolbar for the request text?"""
@@ -70,6 +73,7 @@ class BaseComposerForm(forms.ModelForm):
     edited_boilerplate = forms.BooleanField(
         required=False, label="Edit Template Language"
     )
+    letters = forms.JSONField(required=False, widget=forms.HiddenInput())
     embargo = forms.BooleanField(
         required=False,
         help_text="Embargoing a request keeps it completely private from "
@@ -135,6 +139,7 @@ class BaseComposerForm(forms.ModelForm):
             "agencies",
             "requested_docs",
             "edited_boilerplate",
+            "letters",
             "embargo",
             "permanent_embargo",
             "tags",
@@ -163,6 +168,8 @@ class BaseComposerForm(forms.ModelForm):
             del self.fields["certified"]
         if use_composer_editor(self._user):
             self.fields["requested_docs"].widget.attrs["data-markdown-editor"] = ""
+        else:
+            del self.fields["letters"]
         self.fields["parent"].queryset = FOIAComposer.objects.get_viewable(
             self._user
         ).distinct()
@@ -186,6 +193,19 @@ class BaseComposerForm(forms.ModelForm):
                 "User with this email already exists. Please login first."
             )
         return email
+
+    def clean_letters(self):
+        """The requester's letters, by state or federal jurisdiction pk"""
+        letters = self.cleaned_data.get("letters")
+        if letters is None:
+            return self.instance.letters
+        if not isinstance(letters, dict) or not all(
+            key.isdigit() and isinstance(text, str) for key, text in letters.items()
+        ):
+            raise forms.ValidationError("Invalid letters")
+        if len(letters) > MAX_LETTERS:
+            raise forms.ValidationError("Too many letters")
+        return {key: text for key, text in letters.items() if text.strip()}
 
     def clean_title(self):
         """Make sure we have a non-blank(ish) title"""
