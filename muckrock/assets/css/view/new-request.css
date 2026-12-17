@@ -168,12 +168,9 @@
       margin: 0 0 calc(var(--vr) / 2);
       font-size: var(--size-2);
     }
-    /* Grey while read-only, white once the requester writes their own */
     .letter-preview__editor .markdown-editor {
       margin: 0;
-      &:has([contenteditable="true"]) {
-        background: var(--color-white);
-      }
+      background: var(--color-white);
     }
     .letter-preview__editor .markdown-editor__content {
       max-height: 30em;
@@ -221,21 +218,6 @@
       margin: calc(var(--vr) / 2) 0 0;
       color: var(--color-grey-3);
       font-size: var(--size-2);
-    }
-    .letter-preview__edit {
-      margin: calc(var(--vr) / 2) 0 0;
-    }
-    .letter-preview__warning {
-      margin: calc(var(--vr) / 2) 0 0;
-      padding: calc(var(--vr) / 2) var(--vr);
-      border-left: 4px solid var(--color-yellow);
-      background: var(--color-yellow-light);
-      p {
-        margin: 0 0 calc(var(--vr) / 2);
-      }
-      button {
-        margin: 0 calc(var(--vr) / 2) 0 0;
-      }
     }
     .agencies {
         margin: 0;

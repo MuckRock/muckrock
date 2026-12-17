@@ -1,7 +1,7 @@
 <script>
   /**
    * A tab for each state the chosen agencies are in, holding the letter its
-   * agencies get in an editor the requester can unlock to write their own.
+   * agencies get in an editor, where the requester can change it.
    */
   import { tick } from "svelte";
 
@@ -15,9 +15,6 @@
   let letters = $state({});
   let noProxy = $state(false);
   let selected = $state(null);
-  let confirming = $state(null);
-  let panel = $state();
-  let warning = $state();
 
   /** Show the letters for this template language, the requester's text, and their choices. */
   export function update(next) {
@@ -33,6 +30,7 @@
   let current = $derived(states.find(({ state }) => state.id === selected) ?? states[0]);
   let descriptions = $derived(Object.fromEntries((language?.tags ?? []).map((tag) => [tag.name, tag.description])));
   let text = $derived(current ? stateText(language, current.state, letters) : null);
+  let template = $derived(current ? stateText(language, current.state, {}) : null);
   let written = $derived(current ? current.state.id in letters : false);
   let proxied = $derived(current ? current.agencies.filter((agency) => isProxied(agency, noProxy)) : []);
 
@@ -42,7 +40,6 @@
 
   async function choose(stateId, focus = false) {
     selected = stateId;
-    confirming = null;
     if (focus) {
       await tick();
       document.getElementById(`${id}-tab-${stateId}`)?.focus();
@@ -61,24 +58,6 @@
       event.preventDefault();
       choose(states[moves[event.key]].state.id, true);
     }
-  }
-
-  async function ask(action) {
-    confirming = action;
-    await tick();
-    warning?.focus();
-  }
-
-  function confirm() {
-    const stateId = current.state.id;
-    confirming = null;
-    onletter(stateId, written ? null : text);
-  }
-
-  async function cancel() {
-    confirming = null;
-    await tick();
-    panel?.querySelector(".letter-preview__edit")?.focus();
   }
 </script>
 
@@ -111,7 +90,7 @@
             onclick={() => choose(state.id)}
             onkeydown={(event) => tabKeydown(event, index)}
           >
-            {state.name}{#if state.id in letters}<span class="letter-preview__written">, your own</span>{/if}
+            {state.name}{#if state.id in letters}<span class="letter-preview__written">, edited</span>{/if}
           </button>
         {/each}
       </div>
@@ -122,7 +101,6 @@
       id="{id}-panel"
       role={states.length > 1 ? "tabpanel" : undefined}
       aria-labelledby={states.length > 1 ? `${id}-tab-${current.state.id}` : undefined}
-      bind:this={panel}
     >
       <p class="letter-preview__agency">To {agencyNames(current.agencies)}</p>
 
@@ -134,7 +112,7 @@
             class="letter-preview__editor"
             use:letterEditor={{
               text,
-              editable: written,
+              template,
               values: sharedValues(current.agencies, noProxy),
               docs,
               descriptions,
@@ -147,8 +125,9 @@
 
       {#if written}
         <p class="letter-preview__note">
-          You wrote this letter, so {current.agencies.length > 1 ? "these agencies get" : "this agency gets"} it
-          instead of our template language for {current.state.name}. Your request above still goes where it says.
+          You changed this letter, so {current.agencies.length > 1 ? "these agencies get" : "this agency gets"} your
+          version instead of our template language for {current.state.name}. Undo your changes to use the template
+          language again.
         </p>
       {/if}
       {#if proxied.length}
@@ -169,41 +148,6 @@
             {/if}
           {/each}
         </details>
-      {/if}
-
-      {#if text != null}
-        {#if confirming}
-          <div
-            class="letter-preview__warning"
-            role="group"
-            aria-labelledby="{id}-warning"
-            tabindex="-1"
-            bind:this={warning}
-          >
-            <p id="{id}-warning">
-              {#if confirming === "edit"}
-                <strong>Write your own {current.state.name} letter?</strong>
-                {current.agencies.length > 1 ? "These agencies get" : "This agency gets"} your version instead of the
-                template language we keep up to date for {current.state.name}.
-              {:else}
-                <strong>Use our template language for {current.state.name} again?</strong>
-                Your changes to this letter will be lost.
-              {/if}
-            </p>
-            <button type="button" class="letter-preview__confirm" onclick={confirm}>
-              {confirming === "edit" ? "Edit this letter" : "Use the template language"}
-            </button>
-            <button type="button" class="letter-preview__cancel" onclick={cancel}>Cancel</button>
-          </div>
-        {:else if written}
-          <button type="button" class="letter-preview__edit" onclick={() => ask("reset")}>
-            Use the template language again…
-          </button>
-        {:else}
-          <button type="button" class="letter-preview__edit" onclick={() => ask("edit")}>
-            Edit the {current.state.name} letter…
-          </button>
-        {/if}
       {/if}
     </div>
   {/if}

@@ -1,6 +1,7 @@
 import type { NodeViewConstructor } from "prosemirror-view";
 
-import { mountMarkdownEditor, type MarkdownEditor } from "./markdownEditor/editor";
+import { mountMarkdownEditor } from "./markdownEditor/editor";
+import { parseMarkdown, serializeMarkdown } from "./markdownEditor/markdown";
 import { tagText } from "./markdownEditor/templateTags";
 import type { TagValues } from "./letter";
 
@@ -10,14 +11,25 @@ const EMPTY_DOCS = "The documents you describe above go here.";
 export interface LetterEditorParams {
   /** The letter, with its placeholders */
   text: string;
-  /** Read-only until the requester chooses to write their own letter */
-  editable: boolean;
+  /** The template the letter starts from */
+  template: string;
   /** Placeholder values to show; the others are filled in for each agency */
   values: TagValues;
   docs: string;
   descriptions: TagValues;
   label: string;
-  onchange(text: string): void;
+  /** Called with the letter as written, or null once it's back to the template */
+  onchange(text: string | null): void;
+}
+
+const normalized = new Map<string, string>();
+
+/** The text as the editor writes it, so a letter can be compared with its template. */
+function normalize(text: string): string {
+  if (!normalized.has(text)) {
+    normalized.set(text, serializeMarkdown(parseMarkdown(text, "plain"), "plain"));
+  }
+  return normalized.get(text)!;
 }
 
 /** Draws placeholders as their values, and `{ requested docs }` as the request. */
@@ -49,43 +61,30 @@ export function letterTagView(values: TagValues, docs: string, descriptions: Tag
  */
 export function letterEditor(node: HTMLElement, initial: LetterEditorParams) {
   let params = initial;
-  let editor: MarkdownEditor;
   const textarea = document.createElement("textarea");
+  textarea.value = params.text;
+  textarea.setAttribute("aria-label", params.label);
   node.append(textarea);
-  textarea.addEventListener("input", () => params.onchange(textarea.value));
+  textarea.addEventListener("input", () =>
+    params.onchange(textarea.value === normalize(params.template) ? null : textarea.value),
+  );
+  const editor = mountMarkdownEditor(textarea, {
+    profile: "plain",
+    toolbar: ["bulletList", "orderedList", "undo", "redo"],
+  });
 
   function show() {
     editor.view.setProps({
-      editable: () => params.editable,
       nodeViews: { template_tag: letterTagView(params.values, params.docs, params.descriptions) },
     });
   }
-
-  function mount() {
-    textarea.value = params.text;
-    textarea.setAttribute("aria-label", params.label);
-    // Only a letter the requester is writing gets the toolbar
-    editor = mountMarkdownEditor(textarea, {
-      profile: "plain",
-      toolbar: params.editable ? ["bulletList", "orderedList", "undo", "redo"] : [],
-    });
-    editor.view.dom.setAttribute("aria-readonly", String(!params.editable));
-    show();
-  }
-
-  mount();
+  show();
 
   return {
     update(next: LetterEditorParams) {
-      const unlocked = next.editable !== params.editable;
       params = next;
-      if (unlocked) {
-        editor.destroy();
-        mount();
-        if (next.editable) {
-          editor.focus();
-        }
-      } else if (next.text !== editor.getMarkdown()) {
+      // Reloading would drop the undo history, so only a letter changed elsewhere is
+      if (normalize(next.text) !== normalize(editor.getMarkdown())) {
         editor.setMarkdown(next.text);
       }
       show();

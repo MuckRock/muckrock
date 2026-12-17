@@ -6187,11 +6187,8 @@ html {
 }
 
 .new-request .letter-preview__editor .markdown-editor {
-  margin: 0;
-}
-
-.new-request .letter-preview__editor .markdown-editor:has([contenteditable=true]) {
   background: #f7f8fa;
+  margin: 0;
 }
 
 .new-request .letter-preview__editor .markdown-editor__content {
@@ -6248,25 +6245,6 @@ html {
   margin: 0.59375rem 0 0;
   color: #616c7a;
   font-size: 0.8125rem;
-}
-
-.new-request .letter-preview__edit {
-  margin: 0.59375rem 0 0;
-}
-
-.new-request .letter-preview__warning {
-  margin: 0.59375rem 0 0;
-  padding: 0.59375rem 1.1875rem;
-  border-left: 4px solid #d3bc35;
-  background: #f8e8ca;
-}
-
-.new-request .letter-preview__warning p {
-  margin: 0 0 0.59375rem;
-}
-
-.new-request .letter-preview__warning button {
-  margin: 0 0.59375rem 0 0;
 }
 
 .new-request .agencies {

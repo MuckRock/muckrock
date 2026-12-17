@@ -47,7 +47,7 @@ describe("setUpComposerEditor", () => {
     renderComposer();
     setUpComposerEditor([]);
     await vi.waitFor(() => expect(editorShown()).toBe(true));
-    const labels = [...document.querySelectorAll(".markdown-toolbar button")].map((b) => b.getAttribute("aria-label"));
+    const labels = [...document.querySelectorAll(".requested_docs .markdown-toolbar button")].map((b) => b.getAttribute("aria-label"));
     expect(labels).toEqual(["Bulleted list", "Numbered list", "Undo", "Redo"]);
     expect(toggle().textContent).toBe("Switch to plain text");
   });

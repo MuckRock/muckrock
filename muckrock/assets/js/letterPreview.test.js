@@ -59,6 +59,15 @@ const tabs = () => [...document.querySelectorAll('[role="tab"]')];
 const editor = () => document.querySelector(".letter-preview__editor .ProseMirror");
 const lettersField = () => JSON.parse(document.querySelector("#id_letters").value || "{}");
 
+/** Writes the letter as the editor would after the requester's changes. */
+function type(text) {
+  const textarea = document.querySelector(".letter-preview__editor textarea");
+  textarea.value = text;
+  textarea.dispatchEvent(new Event("change"));
+  textarea.dispatchEvent(new Event("input"));
+  flushSync();
+}
+
 function click(target) {
   target.click();
   flushSync();
@@ -88,9 +97,10 @@ describe("mountLetterPreview", () => {
     expect(element("agency").textContent).toBe("To FBI");
   });
 
-  it("shows the state's letter in a read-only editor, with its values filled in", async () => {
+  it("shows the state's letter in an editor, with its values filled in", async () => {
     await mountPreview();
-    expect(editor().getAttribute("contenteditable")).toBe("false");
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(document.querySelector(".letter-preview__editor .markdown-toolbar")).not.toBeNull();
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
     expect(element("agency-letters")).toBeNull();
@@ -138,45 +148,23 @@ describe("mountLetterPreview", () => {
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails and texts");
   });
 
-  it("asks before letting the requester write their own letter, and keeps it in the form", async () => {
+  it("keeps the requester's changes to a letter in the form", async () => {
     await mountPreview();
     const saved = vi.fn();
     document.querySelector("#id_letters").addEventListener("change", saved);
-    click(element("edit"));
-    expect(element("warning").textContent).toContain("Write your own Federal letter?");
-    click(element("cancel"));
-    expect(lettersField()).toEqual({});
-
-    click(element("edit"));
-    click(element("confirm"));
-    expect(lettersField()).toEqual({ 20: STANDARD.text });
-    expect(saved).toHaveBeenCalled();
-    expect(editor().getAttribute("contenteditable")).toBe("true");
-    expect(document.querySelector(".letter-preview__editor .markdown-toolbar")).not.toBeNull();
-    expect(tabs()[0].textContent).toContain("your own");
-  });
-
-  it("keeps the requester's changes to their letter", async () => {
-    await mountPreview();
-    click(element("edit"));
-    click(element("confirm"));
-    const text = document.querySelector(".letter-preview__editor textarea");
-    text.value = "Hello { agency name }:\n\n{ requested docs }";
-    text.dispatchEvent(new Event("input"));
-    flushSync();
+    type("Hello { agency name }:\n\n{ requested docs }");
     expect(lettersField()).toEqual({ 20: "Hello { agency name }:\n\n{ requested docs }" });
-    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(saved).toHaveBeenCalled();
+    expect(tabs()[0].textContent).toContain("edited");
+    expect(element("panel").textContent).toContain("You changed this letter");
   });
 
-  it("uses the template language again after asking", async () => {
+  it("uses the template language again once the changes are undone", async () => {
     await mountPreview({ letters: JSON.stringify({ 20: "Mine: { requested docs }" }) });
-    expect(editor().getAttribute("contenteditable")).toBe("true");
     expect(editor().textContent).toBe("Mine: Emails");
-    click(element("edit"));
-    expect(element("warning").textContent).toContain("Your changes to this letter will be lost.");
-    click(element("confirm"));
+    type(STANDARD.text);
     expect(lettersField()).toEqual({});
-    expect(editor().getAttribute("contenteditable")).toBe("false");
+    expect(tabs()[0].textContent).not.toContain("edited");
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
   });
 
