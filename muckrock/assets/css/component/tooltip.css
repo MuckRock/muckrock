@@ -1,0 +1,45 @@
+/* Tooltipster's sidetip theme without its border, on a translucent dark fill.
+   The arrow sits flush against the box so the two fills never overlap and
+   darken where they meet. */
+.tooltipster-sidetip {
+    --tooltip-background: color-mix(in srgb, var(--color-black-darken-10) 90%, transparent);
+
+    .tooltipster-box {
+        background: var(--tooltip-background);
+        border: none;
+    }
+    .tooltipster-content {
+        font-size: var(--size-2);
+    }
+    .tooltipster-arrow-border {
+        display: none;
+    }
+    &.tooltipster-top {
+        .tooltipster-box { margin-bottom: 10px; }
+        .tooltipster-arrow-background {
+            border-top-color: var(--tooltip-background);
+            top: 0;
+        }
+    }
+    &.tooltipster-bottom {
+        .tooltipster-box { margin-top: 10px; }
+        .tooltipster-arrow-background {
+            border-bottom-color: var(--tooltip-background);
+            top: 0;
+        }
+    }
+    &.tooltipster-left {
+        .tooltipster-box { margin-right: 10px; }
+        .tooltipster-arrow-background {
+            border-left-color: var(--tooltip-background);
+            left: 0;
+        }
+    }
+    &.tooltipster-right {
+        .tooltipster-box { margin-left: 10px; }
+        .tooltipster-arrow-background {
+            border-right-color: var(--tooltip-background);
+            left: 0;
+        }
+    }
+}

@@ -27,3 +27,14 @@
 .yellow.badge, .warning.badge {
     background: var(--color-yellow);
 }
+
+/* --color-yellow-dark text on this tint is 3.8:1, short of the 4.5:1 small
+   text needs. */
+.yellow-light.badge {
+    background: var(--color-yellow-light);
+    color: var(--color-yellow-darker);
+}
+
+.badge.residency {
+    cursor: help;
+}
