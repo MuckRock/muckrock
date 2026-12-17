@@ -109,6 +109,8 @@ class ChannelRepairForm(forms.Form):
     )
     channel_pks = forms.CharField(required=False, widget=forms.HiddenInput)
     foia_pks = forms.CharField(required=False, widget=forms.HiddenInput)
+    # A portal move otherwise only reroutes requests likely filed there already
+    refile_in_portal = forms.BooleanField(required=False)
     snail_mail = forms.BooleanField(
         label="Make snail mail the preferred communication method", required=False
     )
