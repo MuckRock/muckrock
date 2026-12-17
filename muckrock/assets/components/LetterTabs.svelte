@@ -1,12 +1,13 @@
 <script>
   /**
-   * A tab for each state the chosen agencies are in, holding the letter its
-   * agencies get in an editor, where the requester can change it and preview
-   * it as each agency gets it.
+   * A tab for each letter the chosen agencies get: one per state, then one per
+   * locality with template language of its own. Each holds the letter in an
+   * editor, where the requester can change it and preview it as each agency
+   * gets it.
    */
   import { tick } from "svelte";
 
-  import { agencyValues, isProxied, sharedValues, statesOf, stateText } from "../js/letter";
+  import { agencyValues, groupName, groupsOf, groupText, isProxied, sharedValues } from "../js/letter";
   import { letterEditor } from "../js/letterEditor";
 
   let { id, onletter } = $props();
@@ -16,7 +17,7 @@
   let letters = $state({});
   let noProxy = $state(false);
   let selected = $state(null);
-  /** The agency each state's letter is previewed for, by state id, or EVERY */
+  /** The agency each group's letter is previewed for, by group id, or EVERY */
   let previews = $state({});
 
   const EVERY = "every";
@@ -31,40 +32,38 @@
 
   const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-  let states = $derived(language ? statesOf(language) : []);
-  let current = $derived(states.find(({ state }) => state.id === selected) ?? states[0]);
+  let groups = $derived(language ? groupsOf(language) : []);
+  let current = $derived(groups.find(({ group }) => group.id === selected) ?? groups[0]);
+  let name = $derived(current ? groupName(current.group, current.agencies) : "");
   let descriptions = $derived(Object.fromEntries((language?.tags ?? []).map((tag) => [tag.name, tag.description])));
   let previewed = $derived.by(() => {
     if (!current) return null;
-    const choice = previews[current.state.id];
+    const choice = previews[current.group.id];
     if (choice === EVERY && current.agencies.length > 1) return null;
     return current.agencies.find((agency) => String(agency.id) === choice) ?? current.agencies[0];
   });
   let values = $derived(
     previewed ? agencyValues(previewed, noProxy) : current ? sharedValues(current.agencies, noProxy) : {},
   );
-  let text = $derived(current ? stateText(language, current.state, letters, previewed) : null);
-  let template = $derived(current ? stateText(language, current.state, {}, previewed) : null);
-  let ownTemplates = $derived(
-    current ? current.agencies.filter((agency) => agency.template !== current.state.template) : [],
-  );
-  let written = $derived(current ? current.state.id in letters : false);
+  let text = $derived(current ? groupText(language, current.group, letters) : null);
+  let template = $derived(current ? groupText(language, current.group, {}) : null);
+  let written = $derived(current ? current.group.id in letters : false);
   let proxied = $derived(current ? current.agencies.filter((agency) => isProxied(agency, noProxy)) : []);
 
   function agencyNames(agencies) {
     return list.format(agencies.map((agency) => agency.name));
   }
 
-  async function choose(stateId, focus = false) {
-    selected = stateId;
+  async function choose(groupId, focus = false) {
+    selected = groupId;
     if (focus) {
       await tick();
-      document.getElementById(`${id}-tab-${stateId}`)?.focus();
+      document.getElementById(`${id}-tab-${groupId}`)?.focus();
     }
   }
 
   function tabKeydown(event, index) {
-    const last = states.length - 1;
+    const last = groups.length - 1;
     const moves = {
       ArrowRight: index === last ? 0 : index + 1,
       ArrowLeft: index === 0 ? last : index - 1,
@@ -73,14 +72,14 @@
     };
     if (event.key in moves) {
       event.preventDefault();
-      choose(states[moves[event.key]].state.id, true);
+      choose(groups[moves[event.key]].group.id, true);
     }
   }
 </script>
 
 <section class="letter-preview" aria-labelledby="{id}-heading">
   <h3 id="{id}-heading" class="letter-preview__heading">
-    {states.length > 1 ? `Your letters to ${states.length} states` : "Your letter"}
+    {groups.length > 1 ? `Your ${groups.length} letters` : "Your letter"}
   </h3>
 
   {#if !language}
@@ -88,21 +87,21 @@
   {:else if !current}
     <p class="letter-preview__note">Choose an agency to see the letter it gets.</p>
   {:else}
-    {#if states.length > 1}
+    {#if groups.length > 1}
       <div class="letter-preview__tabs" role="tablist" aria-labelledby="{id}-heading">
-        {#each states as { state }, index (state.id)}
+        {#each groups as { group, agencies }, index (group.id)}
           <button
             type="button"
             role="tab"
-            id="{id}-tab-{state.id}"
+            id="{id}-tab-{group.id}"
             class="letter-preview__tab"
-            aria-selected={state.id === current.state.id}
+            aria-selected={group.id === current.group.id}
             aria-controls="{id}-panel"
-            tabindex={state.id === current.state.id ? 0 : -1}
-            onclick={() => choose(state.id)}
+            tabindex={group.id === current.group.id ? 0 : -1}
+            onclick={() => choose(group.id)}
             onkeydown={(event) => tabKeydown(event, index)}
           >
-            {state.name}{#if state.id in letters}<span class="letter-preview__written">, edited</span>{/if}
+            {groupName(group, agencies)}{#if group.id in letters}<span class="letter-preview__written">, edited</span>{/if}
           </button>
         {/each}
       </div>
@@ -111,8 +110,8 @@
     <div
       class="letter-preview__panel"
       id="{id}-panel"
-      role={states.length > 1 ? "tabpanel" : undefined}
-      aria-labelledby={states.length > 1 ? `${id}-tab-${current.state.id}` : undefined}
+      role={groups.length > 1 ? "tabpanel" : undefined}
+      aria-labelledby={groups.length > 1 ? `${id}-tab-${current.group.id}` : undefined}
     >
       <p class="letter-preview__agency">To {agencyNames(current.agencies)}</p>
       <div class="letter-preview__for">
@@ -120,21 +119,21 @@
         <select
           id="{id}-for"
           value={previewed ? String(previewed.id) : EVERY}
-          onchange={(event) => (previews[current.state.id] = event.currentTarget.value)}
+          onchange={(event) => (previews[current.group.id] = event.currentTarget.value)}
         >
           {#each current.agencies as agency (agency.id)}
             <option value={String(agency.id)}>{agency.name}</option>
           {/each}
           {#if current.agencies.length > 1}
-            <option value={EVERY}>Every {current.state.name} agency</option>
+            <option value={EVERY}>Every {name} agency</option>
           {/if}
         </select>
       </div>
 
       {#if text == null}
-        <p class="letter-preview__note">There’s no template language for {previewed?.name ?? current.state.name} yet.</p>
+        <p class="letter-preview__note">There’s no template language for {name} yet.</p>
       {:else}
-        {#key current.state.id}
+        {#key current.group.id}
           <div
             class="letter-preview__editor"
             use:letterEditor={{
@@ -143,8 +142,8 @@
               values,
               docs,
               descriptions,
-              label: `Letter to ${current.state.name} agencies`,
-              onchange: (changed) => onletter(current.state.id, changed),
+              label: `${name} letter`,
+              onchange: (changed) => onletter(current.group.id, changed),
             }}
           ></div>
         {/key}
@@ -153,25 +152,14 @@
       {#if written}
         <p class="letter-preview__note">
           You changed this letter, so {current.agencies.length > 1 ? "these agencies get" : "this agency gets"} your
-          version instead of our template language for {current.state.name}. Undo your changes to use the template
+          version instead of our template language for {name}. Undo your changes to use the template
           language again.
-        </p>
-      {:else if previewed && ownTemplates.includes(previewed)}
-        <p class="letter-preview__note">
-          {previewed.name} has its own template language. If you change this letter, every agency here gets your
-          version.
-        </p>
-      {:else if ownTemplates.length}
-        <p class="letter-preview__note">
-          {agencyNames(ownTemplates)}
-          {ownTemplates.length > 1 ? "have their" : "has its"} own template language. Choose
-          {ownTemplates.length > 1 ? "one" : "it"} to preview {ownTemplates.length > 1 ? "its" : "that"} letter.
         </p>
       {/if}
       {#if proxied.length}
         <p class="letter-preview__note">
-          Only state residents can file with {agencyNames(proxied)}, so one of our volunteer filers in
-          {current.state.name} sends it for you.
+          Only state residents can file with {agencyNames(proxied)}, so one of our volunteer filers sends it for
+          you.
         </p>
       {/if}
     </div>

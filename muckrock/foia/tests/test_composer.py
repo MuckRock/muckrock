@@ -17,9 +17,17 @@ import pytest
 from muckrock.core.factories import AgencyFactory, UserFactory
 from muckrock.foia.constants import AGENCY_USER_MESSAGE, BLOCKED_FROM_FILING_MESSAGE
 from muckrock.foia.exceptions import BlockedFromFilingError
-from muckrock.foia.factories import FOIAComposerFactory, FOIARequestFactory
+from muckrock.foia.factories import (
+    FOIAComposerFactory,
+    FOIARequestFactory,
+    FOIATemplateFactory,
+)
 from muckrock.foia.forms.composers import BaseComposerForm
 from muckrock.foia.models import FOIAComposer
+from muckrock.jurisdiction.factories import (
+    LocalJurisdictionFactory,
+    StateJurisdictionFactory,
+)
 from muckrock.organization.factories import MembershipFactory, OrganizationFactory
 
 
@@ -351,7 +359,7 @@ def test_composer_form_cleans_letters(posted, expected):
 @pytest.mark.django_db
 def test_request_uses_its_states_letter():
     """A request is filed with the requester's letter for its agency's state"""
-    agency = AgencyFactory(name="Boston Police Department")
+    agency = AgencyFactory(name="Massachusetts State Police")
     composer = FOIAComposerFactory(
         requested_docs="Emails",
         letters={
@@ -362,4 +370,24 @@ def test_request_uses_its_states_letter():
     )
     foia = FOIARequestFactory(composer=composer, agency=agency)
     comm = foia.create_initial_communication(composer.user, None)
-    assert comm.communication == "Hi Boston Police Department:\n\nEmails"
+    assert comm.communication == "Hi Massachusetts State Police:\n\nEmails"
+
+
+@pytest.mark.django_db
+def test_request_to_a_city_with_its_own_template_uses_the_citys_letter():
+    """A city with its own template gets the letter written for it, not the
+    state's"""
+    state = StateJurisdictionFactory()
+    city = LocalJurisdictionFactory(parent=state)
+    FOIATemplateFactory.create(name="City", jurisdiction=city)
+    agency = AgencyFactory(name="Boston Police Department", jurisdiction=city)
+    composer = FOIAComposerFactory(
+        requested_docs="Emails",
+        letters={
+            str(state.pk): "State letter",
+            str(city.pk): "City: { requested docs }",
+        },
+    )
+    foia = FOIARequestFactory(composer=composer, agency=agency)
+    comm = foia.create_initial_communication(composer.user, None)
+    assert comm.communication == "City: Emails"

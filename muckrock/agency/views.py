@@ -20,6 +20,7 @@ from django.views.generic.edit import FormView
 import codecs
 import re
 from datetime import date
+from functools import cache
 from hashlib import md5
 from string import capwords
 from time import time
@@ -180,7 +181,7 @@ def boilerplate(request):
 
 
 def template_language(request):
-    """The letter each state's agencies get, the template each agency gets, and
+    """The agencies grouped by the letter they get, each group's template, and
     what each placeholder becomes for each agency"""
     agency_pks = [pk for pk in request.GET.getlist("agencies") if pk.isdigit()]
     agencies = list(
@@ -188,34 +189,34 @@ def template_language(request):
             "jurisdiction__parent__law", "jurisdiction__law"
         )
     )
-    by_jurisdiction = {}
-    for jurisdiction in [a.jurisdiction for a in agencies] + [
-        a.jurisdiction.legal for a in agencies
-    ]:
-        if jurisdiction.pk not in by_jurisdiction:
-            by_jurisdiction[jurisdiction.pk] = FOIATemplate.objects.for_jurisdiction(
-                jurisdiction
-            )
-    templates = {t.pk: t for t in by_jurisdiction.values() if t}
-    states = {}
+    template_for = cache(FOIATemplate.objects.for_jurisdiction)
+    groups = {}
+    group_of = {}
     for agency in agencies:
-        legal = agency.jurisdiction.legal
-        template = by_jurisdiction[legal.pk]
-        states.setdefault(
-            legal.pk,
+        jurisdiction = FOIATemplate.objects.letter_jurisdiction(
+            agency.jurisdiction, template_for
+        )
+        template = template_for(jurisdiction)
+        groups.setdefault(
+            jurisdiction.pk,
             {
-                "id": legal.pk,
-                "name": "Federal" if legal.level == "f" else legal.name,
+                "id": jurisdiction.pk,
+                "name": "Federal" if jurisdiction.level == "f" else str(jurisdiction),
+                "local": jurisdiction.level == "l",
                 "template": template.pk if template else None,
             },
         )
+        group_of[agency.pk] = jurisdiction.pk
+    templates = {
+        t.pk: t for t in map(template_for, (a.jurisdiction for a in agencies)) if t
+    }
 
     def agency_data(agency):
-        template = by_jurisdiction[agency.jurisdiction_id]
+        template = template_for(agency.jurisdiction)
         data = {
             "id": agency.pk,
             "name": agency.name,
-            "state": agency.jurisdiction.legal.pk,
+            "group": group_of[agency.pk],
             "template": template.pk if template else None,
             "values": {},
             "no_proxy_values": None,
@@ -247,7 +248,7 @@ def template_language(request):
                 }
                 for template in templates.values()
             ],
-            "states": list(states.values()),
+            "groups": list(groups.values()),
             "agencies": [agency_data(agency) for agency in agencies],
         }
     )

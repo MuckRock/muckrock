@@ -31,9 +31,9 @@ function readLetters(field: HTMLInputElement): Letters {
 }
 
 /**
- * Show the letter for each state the chosen agencies are in, below the request text.
+ * Show each letter the chosen agencies get, below the request text.
  *
- * A letter the requester writes for a state is kept in the form's letters field.
+ * A letter the requester changes is kept in the form's letters field, by group.
  * A request whose whole text was edited in the old composer gets no letters.
  */
 export function mountLetterPreview(
@@ -57,10 +57,10 @@ export function mountLetterPreview(
   after.after(target);
   form.classList.add("has-letter-preview");
 
-  function setLetter(stateId: number, text: string | null) {
-    letters = { ...letters, [stateId]: text ?? "" };
+  function setLetter(groupId: number, text: string | null) {
+    letters = { ...letters, [groupId]: text ?? "" };
     if (text == null) {
-      delete letters[stateId];
+      delete letters[groupId];
     }
     field.value = JSON.stringify(letters);
     // Autosaves the draft

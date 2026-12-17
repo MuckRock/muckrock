@@ -7,10 +7,10 @@ import { mountLetterPreview } from "./letterPreview";
 const STANDARD = { id: 1, jurisdiction: null, text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
 const MASSACHUSETTS = { id: 2, jurisdiction: "Massachusetts", text: "Under the { law name }:\n\n{ requested docs }\n\n{ closing }" };
 
-const agency = (id, name, state, template, values = {}, noProxyValues = null) => ({
+const agency = (id, name, group, template, values = {}, noProxyValues = null) => ({
   id,
   name,
-  state,
+  group,
   template,
   values: { "agency name": name, "law name": "Public Records Law", closing: "Thanks, Jo", ...values },
   no_proxy_values: noProxyValues,
@@ -19,9 +19,9 @@ const agency = (id, name, state, template, values = {}, noProxyValues = null) =>
 const LANGUAGE = {
   tags: [{ name: "agency name", description: "The agency's name" }],
   templates: [STANDARD, MASSACHUSETTS],
-  states: [
-    { id: 20, name: "Federal", template: 1 },
-    { id: 10, name: "Massachusetts", template: 2 },
+  groups: [
+    { id: 20, name: "Federal", local: false, template: 1 },
+    { id: 10, name: "Massachusetts", local: false, template: 2 },
   ],
   agencies: [
     agency(7, "FBI", 20, 1),
@@ -97,7 +97,7 @@ afterEach(() => {
 });
 
 describe("mountLetterPreview", () => {
-  it("shows a tab for each state, in the order the agencies were chosen", async () => {
+  it("shows a tab for each state's letter, in the order the agencies were chosen", async () => {
     await mountPreview();
     expect(tabs().map((tab) => [tab.textContent.trim(), tab.getAttribute("aria-selected")])).toEqual([
       ["Federal", "true"],
@@ -163,21 +163,35 @@ describe("mountLetterPreview", () => {
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails to FBI under { law name }");
   });
 
-  it("previews an agency with its own template language in it", async () => {
+  it("gives a locality with its own template language a tab of its own, after the states", async () => {
+    const city = { ...LANGUAGE.agencies[1], group: 30, template: 3 };
     language = {
       ...LANGUAGE,
       templates: [...LANGUAGE.templates, { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" }],
-      agencies: [LANGUAGE.agencies[0], { ...LANGUAGE.agencies[1], template: 3 }, LANGUAGE.agencies[2]],
+      groups: [...LANGUAGE.groups, { id: 30, name: "Boston, MA", local: true, template: 3 }],
+      agencies: [LANGUAGE.agencies[0], city, LANGUAGE.agencies[2]],
     };
     await mountPreview();
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "Boston Police"]);
     click(tabs()[1]);
+    expect(element("agency").textContent).toBe("To State Police");
+    click(tabs()[2]);
     expect(editor().textContent).toBe("Boston: Emails");
-    expect(element("panel").textContent).toContain("Boston Police has its own template language.");
-    previewFor("9");
-    expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
-    expect(element("panel").textContent.replace(/\s+/g, " ")).toContain(
-      "Boston Police has its own template language. Choose it to preview that letter.",
-    );
+    type("Hi Boston: { requested docs }");
+    expect(lettersField()).toEqual({ 30: "Hi Boston: { requested docs }" });
+  });
+
+  it("shows only the locality's tab when no other agency in its state was chosen", async () => {
+    const city = { ...LANGUAGE.agencies[1], group: 30, template: 3 };
+    language = {
+      ...LANGUAGE,
+      templates: [...LANGUAGE.templates, { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" }],
+      groups: [...LANGUAGE.groups, { id: 30, name: "Boston, MA", local: true, template: 3 }],
+      agencies: [city, LANGUAGE.agencies[0]],
+    };
+    await mountPreview();
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Boston Police"]);
+    expect(element("heading").textContent.trim()).toBe("Your 2 letters");
   });
 
   it("moves between tabs with the arrow keys", async () => {
@@ -217,7 +231,7 @@ describe("mountLetterPreview", () => {
   });
 
   it("asks for an agency before showing a letter", async () => {
-    language = { ...LANGUAGE, states: [], agencies: [] };
+    language = { ...LANGUAGE, groups: [], agencies: [] };
     await mountPreview();
     expect(editor()).toBeNull();
     expect(element("note").textContent).toBe("Choose an agency to see the letter it gets.");

@@ -488,6 +488,18 @@ class FOIATemplateQuerySet(models.QuerySet):
             template = self.default()
         return template
 
+    def letter_jurisdiction(self, jurisdiction, template_for=None):
+        """The jurisdiction whose letter requests here get: a locality whose
+        template differs from its state's, or the state
+
+        `template_for` stands in for `for_jurisdiction`, to reuse its lookups.
+        """
+        template_for = template_for or self.for_jurisdiction
+        legal = jurisdiction.legal
+        if jurisdiction != legal and template_for(jurisdiction) != template_for(legal):
+            return jurisdiction
+        return legal
+
     def default(self):
         """The template for requests not tied to one jurisdiction"""
         return self.filter(jurisdiction=None).order_by("pk").first()

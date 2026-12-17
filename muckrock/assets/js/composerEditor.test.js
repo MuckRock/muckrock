@@ -20,8 +20,8 @@ function renderComposer(attrs = "data-markdown-editor") {
 const LANGUAGE = {
   tags: [],
   templates: [{ id: 1, jurisdiction: null, text: "Hello,\n\n{ requested docs }\n\nThanks" }],
-  states: [{ id: 20, name: "Federal", template: 1 }],
-  agencies: [{ id: 3, name: "FBI", state: 20, template: 1, values: {}, no_proxy_values: null }],
+  groups: [{ id: 20, name: "Federal", local: false, template: 1 }],
+  agencies: [{ id: 3, name: "FBI", group: 20, template: 1, values: {}, no_proxy_values: null }],
 };
 
 beforeEach(() => {

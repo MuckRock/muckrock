@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fillLetter, sharedValues, statesOf, stateText } from "./letter";
+import { fillLetter, groupName, groupsOf, groupText, sharedValues } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -64,13 +64,13 @@ describe("fillLetter", () => {
   });
 });
 
-describe("letters by state", () => {
+describe("letters by group", () => {
   const STATE = { id: 1, jurisdiction: "Massachusetts", text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
   const CITY = { id: 2, jurisdiction: "Boston", text: "Boston: { requested docs }" };
-  const agency = (id, name, state, extra = {}) => ({
+  const agency = (id, name, group, extra = {}) => ({
     id,
     name,
-    state,
+    group,
     template: 1,
     values: { "agency name": name, closing: "Thanks" },
     no_proxy_values: null,
@@ -80,21 +80,31 @@ describe("letters by state", () => {
     values: { "agency name": "State Police", closing: "Filed by a filer" },
     no_proxy_values: { closing: "Thanks" },
   });
+  const boston = { id: 30, name: "Boston, MA", local: true, template: 2 };
   const language = {
     tags: [],
     templates: [STATE, CITY],
-    states: [
-      { id: 20, name: "Federal", template: 1 },
-      { id: 10, name: "Massachusetts", template: 1 },
+    groups: [
+      { id: 20, name: "Federal", local: false, template: 1 },
+      { id: 10, name: "Massachusetts", local: false, template: 1 },
+      boston,
     ],
-    agencies: [agency(1, "Boston Police", 10, { template: 2 }), agency(2, "FBI", 20), proxied],
+    agencies: [agency(1, "Boston Police", 30, { template: 2 }), agency(2, "FBI", 20), proxied],
   };
 
-  it("groups the chosen agencies by state, in the order they were chosen", () => {
-    expect(statesOf(language).map(({ state, agencies }) => [state.name, agencies.map(({ id }) => id)])).toEqual([
-      ["Massachusetts", [1, 3]],
+  it("puts the states first, then the localities, each in the order they were chosen", () => {
+    expect(groupsOf(language).map(({ group, agencies }) => [group.name, agencies.map(({ id }) => id)])).toEqual([
       ["Federal", [2]],
+      ["Massachusetts", [3]],
+      ["Boston, MA", [1]],
     ]);
+  });
+
+  it("names a locality's letter after its agency when it has only one", () => {
+    const [police] = language.agencies;
+    expect(groupName(boston, [police])).toBe("Boston Police");
+    expect(groupName(boston, [police, agency(4, "Boston Mayor", 30)])).toBe("Boston, MA");
+    expect(groupName(language.groups[1], [proxied])).toBe("Massachusetts");
   });
 
   it("shares only the values every agency in a state gets", () => {
@@ -104,19 +114,11 @@ describe("letters by state", () => {
     expect(sharedValues([boston], false)).toEqual(boston.values);
   });
 
-  it("starts a state's letter from its template, unless the requester wrote their own", () => {
-    const [massachusetts] = language.states;
-    expect(stateText(language, massachusetts, {})).toBe(STATE.text);
-    expect(stateText(language, massachusetts, { 20: "Mine" })).toBe("Mine");
-    expect(stateText(language, { ...massachusetts, template: null }, {})).toBeNull();
-  });
-
-  it("starts an agency's letter from its own template, unless the requester wrote the state's letter", () => {
-    const [, massachusetts] = language.states;
-    const [boston, , police] = language.agencies;
-    expect(stateText(language, massachusetts, {}, boston)).toBe(CITY.text);
-    expect(stateText(language, massachusetts, {}, police)).toBe(STATE.text);
-    expect(stateText(language, massachusetts, { 10: "Mine" }, boston)).toBe("Mine");
-    expect(stateText(language, massachusetts, {}, { ...boston, template: null })).toBeNull();
+  it("starts a letter from its template, unless the requester wrote their own", () => {
+    const [federal] = language.groups;
+    expect(groupText(language, federal, {})).toBe(STATE.text);
+    expect(groupText(language, boston, {})).toBe(CITY.text);
+    expect(groupText(language, federal, { 20: "Mine" })).toBe("Mine");
+    expect(groupText(language, { ...federal, template: null }, {})).toBeNull();
   });
 });

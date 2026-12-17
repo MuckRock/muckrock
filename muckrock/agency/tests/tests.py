@@ -273,8 +273,8 @@ class TestAgencyViews(TestCase):
         assert "{ closing }" in data["outro"]
 
     def test_template_language(self):
-        """Each state's letter starts from its template, and each agency has its
-        own values"""
+        """Agencies are grouped by the letter they get, which starts from their
+        state's template, and each agency has its own values"""
         default = FOIATemplateFactory.create()
         state = StateJurisdictionFactory(name="Massachusetts")
         state_template = FOIATemplateFactory.create(
@@ -307,12 +307,22 @@ class TestAgencyViews(TestCase):
             "jurisdiction": "Massachusetts",
             "text": "Dear { agency name }:\n\n{ requested docs }",
         }
-        assert sorted(data["states"], key=lambda state: state["name"]) == [
-            {"id": federal.pk, "name": "Federal", "template": default.pk},
-            {"id": state.pk, "name": "Massachusetts", "template": state_template.pk},
+        assert sorted(data["groups"], key=lambda group: group["name"]) == [
+            {
+                "id": federal.pk,
+                "name": "Federal",
+                "local": False,
+                "template": default.pk,
+            },
+            {
+                "id": state.pk,
+                "name": "Massachusetts",
+                "local": False,
+                "template": state_template.pk,
+            },
         ]
         agencies = {agency["name"]: agency for agency in data["agencies"]}
-        assert agencies["Boston Police Department"]["state"] == state.pk
+        assert agencies["Boston Police Department"]["group"] == state.pk
         assert agencies["Boston Police Department"]["template"] == state_template.pk
         assert agencies["Boston Police Department"]["values"] == (
             state_template.preview_values(boston, request.user)
@@ -320,26 +330,38 @@ class TestAgencyViews(TestCase):
         assert agencies["Boston Police Department"]["no_proxy_values"]["name"] == (
             "John Doe"
         )
-        assert agencies["FBI"]["state"] == federal.pk
+        assert agencies["FBI"]["group"] == federal.pk
         assert agencies["FBI"]["template"] == default.pk
         assert agencies["FBI"]["values"]["agency name"] == "FBI"
         assert agencies["FBI"]["no_proxy_values"] is None
 
     def test_template_language_for_a_city_with_its_own_template(self):
-        """A city's agency gets the city's template, but its state's letter
-        starts from the state's"""
-        state = StateJurisdictionFactory()
+        """A city with its own template gets a letter of its own, apart from
+        its state's"""
+        state = StateJurisdictionFactory(abbrev="MA")
         state_template = FOIATemplateFactory.create(name="State", jurisdiction=state)
-        city = LocalJurisdictionFactory(parent=state)
+        city = LocalJurisdictionFactory(name="Boston", parent=state)
         city_template = FOIATemplateFactory.create(name="City", jurisdiction=city)
-        agency = AgencyFactory(jurisdiction=city)
+        city_agency = AgencyFactory(jurisdiction=city)
+        state_agency = AgencyFactory(jurisdiction=state)
         request = RequestFactory().get(
-            reverse("agency-template-language"), {"agencies": [agency.pk]}
+            reverse("agency-template-language"),
+            {"agencies": [city_agency.pk, state_agency.pk]},
         )
         request.user = AnonymousUser()
         data = json.loads(template_language(request).content)
-        assert data["states"][0]["template"] == state_template.pk
-        assert data["agencies"][0]["template"] == city_template.pk
+        groups = {group["id"]: group for group in data["groups"]}
+        assert groups[city.pk] == {
+            "id": city.pk,
+            "name": "Boston, MA",
+            "local": True,
+            "template": city_template.pk,
+        }
+        assert groups[state.pk]["template"] == state_template.pk
+        agencies = {agency["id"]: agency for agency in data["agencies"]}
+        assert agencies[city_agency.pk]["group"] == city.pk
+        assert agencies[city_agency.pk]["template"] == city_template.pk
+        assert agencies[state_agency.pk]["group"] == state.pk
 
     def test_template_language_without_agencies(self):
         """With no agencies chosen there are no letters"""
@@ -347,7 +369,7 @@ class TestAgencyViews(TestCase):
         request = RequestFactory().get(reverse("agency-template-language"))
         request.user = AnonymousUser()
         data = json.loads(template_language(request).content)
-        assert data["states"] == []
+        assert data["groups"] == []
         assert data["templates"] == []
         assert data["agencies"] == []
 
@@ -359,7 +381,7 @@ class TestAgencyViews(TestCase):
         )
         request.user = AnonymousUser()
         data = json.loads(template_language(request).content)
-        assert data["states"][0]["template"] is None
+        assert data["groups"][0]["template"] is None
         assert data["templates"] == []
         assert data["agencies"][0]["template"] is None
         assert data["agencies"][0]["values"] == {}

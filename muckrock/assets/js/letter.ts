@@ -9,17 +9,23 @@ export interface LetterTemplate {
   text: string;
 }
 
-/** A state, or the federal government, with the template its letter starts from */
-export interface LetterState {
+/**
+ * Agencies that get the same letter: a state's, the federal government's, or
+ * a locality's with template language of its own.
+ */
+export interface LetterGroup {
+  /** The jurisdiction's id, which the requester's letter for the group is kept under */
   id: number;
   name: string;
+  local: boolean;
   template: number | null;
 }
 
 export interface LetterAgency {
   id: number;
   name: string;
-  state: number;
+  /** The id of the group whose letter this agency gets */
+  group: number;
   /** The template this agency gets, unless the requester writes their own letter */
   template: number | null;
   /** Filled in as sent; the proxy filer's name is a stand-in */
@@ -32,11 +38,11 @@ export interface LetterAgency {
 export interface TemplateLanguage {
   tags: { name: string; description: string }[];
   templates: LetterTemplate[];
-  states: LetterState[];
+  groups: LetterGroup[];
   agencies: LetterAgency[];
 }
 
-/** The requester's own letters, by state id */
+/** The requester's own letters, by group id */
 export type Letters = Record<string, string>;
 
 /**
@@ -112,12 +118,21 @@ export function fillLetter(template: string, docs: string, values: TagValues): L
     .filter((part) => part.text || (part.kind === "docs" && !docs));
 }
 
-/** The chosen agencies in each state, in the order they were chosen. */
-export function statesOf({ states, agencies }: TemplateLanguage) {
-  return states
-    .map((state) => ({ state, agencies: agencies.filter((agency) => agency.state === state.id) }))
+/** The chosen agencies in each group, states first, each in the order they were chosen. */
+export function groupsOf({ groups, agencies }: TemplateLanguage) {
+  return groups
+    .map((group) => ({ group, agencies: agencies.filter((agency) => agency.group === group.id) }))
     .filter(({ agencies }) => agencies.length)
-    .sort((a, b) => agencies.indexOf(a.agencies[0]) - agencies.indexOf(b.agencies[0]));
+    .sort(
+      (a, b) =>
+        Number(a.group.local) - Number(b.group.local) ||
+        agencies.indexOf(a.agencies[0]) - agencies.indexOf(b.agencies[0]),
+    );
+}
+
+/** A locality's lone agency names its letter; otherwise the jurisdiction does. */
+export function groupName(group: LetterGroup, agencies: LetterAgency[]): string {
+  return group.local && agencies.length === 1 ? agencies[0].name : group.name;
 }
 
 /** What each placeholder becomes for this agency. */
@@ -139,16 +154,7 @@ export function sharedValues(agencies: LetterAgency[], noProxy: boolean): TagVal
 const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
   templates.find((template) => template.id === id)?.text ?? null;
 
-/**
- * The state's letter: the requester's own, or the template language; null without either.
- *
- * Without a letter of the requester's, an agency with its own template gets that instead of the state's.
- */
-export function stateText(
-  language: TemplateLanguage,
-  state: LetterState,
-  letters: Letters,
-  agency: LetterAgency | null = null,
-): string | null {
-  return letters[state.id] ?? templateText(language, agency ? agency.template : state.template);
+/** The group's letter: the requester's own, or the template language; null without either. */
+export function groupText(language: TemplateLanguage, group: LetterGroup, letters: Letters): string | null {
+  return letters[group.id] ?? templateText(language, group.template);
 }
