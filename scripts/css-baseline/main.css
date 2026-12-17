@@ -6208,8 +6208,20 @@ html {
   display: none;
 }
 
-.new-request .letter-preview__customize {
+.new-request .letter-preview__customize,
+.new-request .letter-preview__undo-all {
   margin: 0 0 0 auto;
+}
+
+.new-request .letter-preview__clear {
+  padding: 0 0.296875rem;
+  color: #616c7a;
+  font-size: 1.1875rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+  margin: 0;
+  line-height: 1;
 }
 
 .new-request .letter-preview__editor .markdown-editor__content {

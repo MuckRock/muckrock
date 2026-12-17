@@ -16,8 +16,9 @@ class Migration(migrations.Migration):
             field=models.JSONField(
                 blank=True,
                 default=dict,
-                help_text="The requester's own letters, by the pk of the agency "
-                "that gets each in place of the template language",
+                help_text="The requester's own letters in place of the template "
+                'language: by agency pk under "agencies", and under "jurisdictions" '
+                "by the pk of the state or locality whose agencies get them",
             ),
         ),
     ]

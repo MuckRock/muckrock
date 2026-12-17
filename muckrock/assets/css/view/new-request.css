@@ -186,8 +186,19 @@
     .letter-preview__editor.is-read-only .markdown-toolbar {
       display: none;
     }
-    .letter-preview__customize {
+    .letter-preview__customize,
+    .letter-preview__undo-all {
       margin: 0 0 0 auto;
+    }
+    .letter-preview__clear {
+      margin: 0;
+      padding: 0 calc(var(--vr) / 4);
+      border: none;
+      background: none;
+      color: var(--color-grey-3);
+      font-size: var(--size-4);
+      line-height: 1;
+      cursor: pointer;
     }
     .letter-preview__editor .markdown-editor__content {
       max-height: 30em;

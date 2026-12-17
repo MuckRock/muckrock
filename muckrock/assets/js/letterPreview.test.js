@@ -97,6 +97,17 @@ afterEach(() => {
 });
 
 describe("mountLetterPreview", () => {
+  const BOSTON = { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" };
+  const withBoston = (agencies) => ({
+    ...LANGUAGE,
+    templates: [...LANGUAGE.templates, BOSTON],
+    groups: [...LANGUAGE.groups, { id: 30, name: "Boston, MA", local: true, template: 3 }],
+    agencies,
+  });
+  const bostonPolice = { ...LANGUAGE.agencies[1], group: 30, template: 3 };
+  const tags = () => [...editor().querySelectorAll(".template-tag")].map((tag) => tag.textContent);
+  const readOnly = () => element("editor").classList.contains("is-read-only");
+
   it("shows a tab for each state's letter, named for the state, in the order the agencies were chosen", async () => {
     await mountPreview();
     expect(tabs().map((tab) => [tab.textContent.trim(), tab.getAttribute("aria-selected")])).toEqual([
@@ -106,30 +117,55 @@ describe("mountLetterPreview", () => {
     expect(element("panel").getAttribute("aria-labelledby")).toBe(tabs()[0].id);
   });
 
-  it("shows the state's letter read-only, with its values filled in", async () => {
+  it("opens each letter on its template, ready to edit", async () => {
     await mountPreview();
-    expect(editor().getAttribute("contenteditable")).toBe("false");
-    expect(editor().getAttribute("aria-readonly")).toBe("true");
-    expect(element("editor").classList.contains("is-read-only")).toBe(true);
-    expect(element("customize").textContent.trim()).toBe("Customize letter");
-    expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
-    expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
     expect(options()).toEqual([
-      ["FBI", true],
-      ["Any Federal agency (template)", false],
+      ["FBI", false],
+      ["Any Federal agency (template)", true],
     ]);
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(readOnly()).toBe(false);
+    expect(tags()).toEqual(["{ agency name }", "{ closing }"]);
+    expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
+    expect(element("clear")).toBeNull();
+    expect(element("customize")).toBeNull();
+    expect(element("undo-all")).toBeNull();
   });
 
-  it("shows the state's letter as each of its agencies gets it", async () => {
+  it("keeps the requester's version of a state's template for all its agencies", async () => {
     await mountPreview();
     click(tabs()[1]);
-    expect(document.querySelector(".letter-preview__to label").textContent).toBe("To");
-    expect(options()).toEqual([
-      ["Boston Police", true],
-      ["State Police", false],
-      ["Any Massachusetts agency (template)", false],
-    ]);
+    const saved = vi.fn();
+    document.querySelector("#id_letters").addEventListener("change", saved);
+    type("Mine: { requested docs }");
+    expect(lettersField()).toEqual({ jurisdictions: { 10: "Mine: { requested docs }" } });
+    expect(saved).toHaveBeenCalled();
+    expect(tabs()[1].textContent.trim()).toBe("Massachusetts, edited");
+    expect(element("panel").textContent).toContain("Every Massachusetts agency gets your version of this letter");
+    sendTo("8");
+    expect(editor().textContent).toBe("Mine: Emails");
+  });
+
+  it("undoes all the changes to a state's template", async () => {
+    await mountPreview({ letters: JSON.stringify({ jurisdictions: { 10: "Mine: { requested docs }" } }) });
+    click(tabs()[1]);
+    expect(editor().textContent).toBe("Mine: Emails");
+    click(element("undo-all"));
+    expect(lettersField()).toEqual({});
+    expect(editor().textContent).toBe("Under the { law name }:Emails{ closing }");
+    expect(tabs()[1].textContent.trim()).toBe("Massachusetts");
+    expect(element("undo-all")).toBeNull();
+  });
+
+  it("shows the letter read-only as each agency gets it", async () => {
+    await mountPreview();
+    click(tabs()[1]);
+    sendTo("8");
+    expect(editor().getAttribute("contenteditable")).toBe("false");
+    expect(editor().getAttribute("aria-readonly")).toBe("true");
+    expect(readOnly()).toBe(true);
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsThanks, Jo");
+    expect(element("customize").textContent.trim()).toBe("Customize letter");
     sendTo("9");
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
     expect(element("panel").textContent).toContain("Only state residents can file with State Police");
@@ -138,13 +174,14 @@ describe("mountLetterPreview", () => {
     expect(options()[1]).toEqual(["State Police", true]);
   });
 
-  it("shows the template, with every placeholder left to fill in", async () => {
+  it("clears the agency chosen to show the template again", async () => {
     await mountPreview();
     click(tabs()[1]);
-    sendTo("template");
-    const tags = [...editor().querySelectorAll(".template-tag")].map((tag) => tag.textContent);
-    expect(tags).toEqual(["{ law name }", "{ closing }"]);
-    expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
+    sendTo("9");
+    click(element("clear"));
+    expect(options().at(-1)).toEqual(["Any Massachusetts agency (template)", true]);
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(element("clear")).toBeNull();
   });
 
   it("shows the agency's own closing once no proxy files it", async () => {
@@ -161,6 +198,7 @@ describe("mountLetterPreview", () => {
 
   it("fills the placeholders the requester typed, as the agency gets them", async () => {
     const textarea = await mountPreview();
+    sendTo("7");
     textarea.value = "Emails to { agency name } under { law name }";
     textarea.dispatchEvent(new Event("input"));
     flushSync();
@@ -168,29 +206,19 @@ describe("mountLetterPreview", () => {
   });
 
   it("gives a locality with its own template language a tab of its own, after the states", async () => {
-    const city = { ...LANGUAGE.agencies[1], group: 30, template: 3 };
-    language = {
-      ...LANGUAGE,
-      templates: [...LANGUAGE.templates, { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" }],
-      groups: [...LANGUAGE.groups, { id: 30, name: "Boston, MA", local: true, template: 3 }],
-      agencies: [LANGUAGE.agencies[0], city, LANGUAGE.agencies[2]],
-    };
+    language = withBoston([LANGUAGE.agencies[0], bostonPolice, LANGUAGE.agencies[2]]);
     await mountPreview();
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "Boston, MA"]);
     click(tabs()[1]);
     expect(options().map(([name]) => name)).toEqual(["State Police", "Any Massachusetts agency (template)"]);
     click(tabs()[2]);
     expect(editor().textContent).toBe("Boston: Emails");
+    type("City: { requested docs }");
+    expect(lettersField()).toEqual({ jurisdictions: { 30: "City: { requested docs }" } });
   });
 
   it("shows only the locality's tab when no other agency in its state was chosen", async () => {
-    const city = { ...LANGUAGE.agencies[1], group: 30, template: 3 };
-    language = {
-      ...LANGUAGE,
-      templates: [...LANGUAGE.templates, { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" }],
-      groups: [...LANGUAGE.groups, { id: 30, name: "Boston, MA", local: true, template: 3 }],
-      agencies: [city, LANGUAGE.agencies[0]],
-    };
+    language = withBoston([bostonPolice, LANGUAGE.agencies[0]]);
     await mountPreview();
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Boston, MA"]);
     expect(element("heading").textContent.trim()).toBe("Your 2 letters");
@@ -223,20 +251,28 @@ describe("mountLetterPreview", () => {
       ["State Police, customized", "true"],
     ]);
     expect(editor().getAttribute("contenteditable")).toBe("true");
-    expect(element("editor").classList.contains("is-read-only")).toBe(false);
     await vi.waitFor(() => expect(document.activeElement).toBe(editor()));
     expect(options()).toEqual([["State Police", true]]);
     expect(element("customize")).toBeNull();
+    expect(element("clear")).toBeNull();
     expect(element("panel").textContent).toContain("Only State Police gets this letter.");
     click(tabs()[1]);
     expect(options().map(([name]) => name)).toEqual(["Boston Police", "Any Massachusetts agency (template)"]);
-    expect(editor().getAttribute("contenteditable")).toBe("false");
   });
 
   it("replaces a tab whose only agency's letter is customized", async () => {
     await mountPreview();
+    sendTo("7");
     click(element("customize"));
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Massachusetts", "FBI, customized"]);
+  });
+
+  it("starts a customized letter from the requester's version of its state's template", async () => {
+    await mountPreview({ letters: JSON.stringify({ jurisdictions: { 10: "Mine: { requested docs }" } }) });
+    click(tabs()[1]);
+    sendTo("9");
+    click(element("customize"));
+    expect(editor().textContent).toBe("Mine: Emails");
   });
 
   it("keeps a customized letter in the form for its agency alone", async () => {
@@ -244,32 +280,23 @@ describe("mountLetterPreview", () => {
     click(tabs()[1]);
     sendTo("9");
     click(element("customize"));
-    const saved = vi.fn();
-    document.querySelector("#id_letters").addEventListener("change", saved);
     type("Hello { agency name }:\n\n{ requested docs }");
-    expect(lettersField()).toEqual({ 9: "Hello { agency name }:\n\n{ requested docs }" });
-    expect(saved).toHaveBeenCalled();
+    expect(lettersField()).toEqual({ agencies: { 9: "Hello { agency name }:\n\n{ requested docs }" } });
     click(tabs()[1]);
+    sendTo("8");
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsThanks, Jo");
   });
 
-  it("keeps a customized letter's tab once its changes are undone", async () => {
-    await mountPreview({ letters: JSON.stringify({ 9: "Mine: { requested docs }" }) });
+  it("undoes all the changes to a customized letter, keeping its tab", async () => {
+    await mountPreview({ letters: JSON.stringify({ agencies: { 9: "Mine: { requested docs }" } }) });
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "State Police, customized"]);
     click(tabs()[2]);
     expect(editor().textContent).toBe("Mine: Emails");
-    expect(editor().getAttribute("contenteditable")).toBe("true");
-    type(MASSACHUSETTS.text);
+    click(element("undo-all"));
     expect(lettersField()).toEqual({});
     expect(tabs()[2].textContent.trim()).toBe("State Police, customized");
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
-  });
-
-  it("can't customize the template, only an agency's letter", async () => {
-    await mountPreview();
-    click(tabs()[1]);
-    sendTo("template");
-    expect(element("customize")).toBeNull();
+    expect(element("undo-all")).toBeNull();
   });
 
   it("asks for an agency before showing a letter", async () => {
@@ -296,6 +323,6 @@ describe("mountLetterPreview", () => {
     await stale;
     flushSync();
     expect(tabs()).toEqual([]);
-    expect(options()[0]).toEqual(["Boston Police", true]);
+    expect(options().map(([name]) => name)).toEqual(["Boston Police", "Any Massachusetts agency (template)"]);
   });
 });

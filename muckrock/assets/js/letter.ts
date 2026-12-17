@@ -42,8 +42,10 @@ export interface TemplateLanguage {
   agencies: LetterAgency[];
 }
 
-/** The requester's own letters, by agency id */
-export type Letters = Record<string, string>;
+export type LetterKind = "agencies" | "jurisdictions";
+
+/** The requester's own letters: an agency's, by its id, or every agency's in a group, by the group's id */
+export type Letters = Partial<Record<LetterKind, Record<string, string>>>;
 
 /**
  * A run of a letter's text: template language, the requester's text, a
@@ -145,6 +147,10 @@ const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
 /** The template language a group's letter is written in, or null without one. */
 export const groupTemplate = (language: TemplateLanguage, group: LetterGroup) =>
   templateText(language, group.template);
+
+/** The group's letter: the requester's version of its template language, or the template itself. */
+export const groupText = (language: TemplateLanguage, group: LetterGroup, letters: Letters) =>
+  letters.jurisdictions?.[group.id] ?? groupTemplate(language, group);
 
 /** A letter the requester sends: a group's template language, or one customized for an agency. */
 export interface LetterTab {

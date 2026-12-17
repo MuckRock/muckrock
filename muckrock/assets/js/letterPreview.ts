@@ -1,7 +1,9 @@
 import { mount, unmount } from "svelte";
 
 import LetterTabs from "../components/LetterTabs.svelte";
-import { fetchTemplateLanguage, type Letters, type TemplateLanguage } from "./letter";
+import { fetchTemplateLanguage, type LetterKind, type Letters, type TemplateLanguage } from "./letter";
+
+const KINDS: LetterKind[] = ["agencies", "jurisdictions"];
 
 export interface LetterPreviewHandle {
   /** Show the letters for these agencies. */
@@ -24,7 +26,11 @@ function lettersField(form: HTMLFormElement): HTMLInputElement {
 function readLetters(field: HTMLInputElement): Letters {
   try {
     const letters = JSON.parse(field.value || "{}");
-    return letters && typeof letters === "object" && !Array.isArray(letters) ? letters : {};
+    const isMap = (value: unknown) => !!value && typeof value === "object" && !Array.isArray(value);
+    if (!isMap(letters)) {
+      return {};
+    }
+    return Object.fromEntries(KINDS.filter((kind) => isMap(letters[kind])).map((kind) => [kind, letters[kind]]));
   } catch {
     return {};
   }
@@ -33,7 +39,7 @@ function readLetters(field: HTMLInputElement): Letters {
 /**
  * Show each letter the chosen agencies get, below the request text.
  *
- * A letter the requester customizes is kept in the form's letters field, by agency.
+ * A letter the requester changes is kept in the form's letters field, for its agency or its group.
  * A request whose whole text was edited in the old composer gets no letters.
  */
 export function mountLetterPreview(
@@ -57,10 +63,14 @@ export function mountLetterPreview(
   after.after(target);
   form.classList.add("has-letter-preview");
 
-  function setLetter(agencyId: number, text: string | null) {
-    letters = { ...letters, [agencyId]: text ?? "" };
+  function setLetter(kind: LetterKind, id: number, text: string | null) {
+    const texts = { ...letters[kind], [id]: text ?? "" };
     if (text == null) {
-      delete letters[agencyId];
+      delete texts[id];
+    }
+    letters = { ...letters, [kind]: texts };
+    if (!Object.keys(texts).length) {
+      delete letters[kind];
     }
     field.value = JSON.stringify(letters);
     // Autosaves the draft

@@ -407,7 +407,11 @@ class NewAgencyTaskTests(TestCase):
         replacement = AgencyFactory(name="Replacement Agency")
         composer = FOIAComposerFactory(
             requested_docs="Emails",
-            letters={str(self.agency.pk): "Hi { agency name }: { requested docs }"},
+            letters={
+                "agencies": {
+                    str(self.agency.pk): "Hi { agency name }: { requested docs }"
+                }
+            },
         )
         foia = FOIARequestFactory(agency=self.agency, composer=composer)
         FOIACommunicationFactory(foia=foia)

@@ -24,6 +24,8 @@ from muckrock.foia.utils import filing_blocked_message
 
 # More states than a request could go to
 MAX_LETTERS = 60
+# An agency's own letter, or the one for every agency in a state or locality
+LETTER_KINDS = ("agencies", "jurisdictions")
 
 
 def use_composer_editor(user):
@@ -195,17 +197,30 @@ class BaseComposerForm(forms.ModelForm):
         return email
 
     def clean_letters(self):
-        """The requester's letters, by agency pk"""
+        """The requester's letters, by agency pk and by jurisdiction pk"""
         letters = self.cleaned_data.get("letters")
         if letters is None:
             return self.instance.letters
-        if not isinstance(letters, dict) or not all(
-            key.isdigit() and isinstance(text, str) for key, text in letters.items()
+        if not (
+            isinstance(letters, dict)
+            and set(letters) <= set(LETTER_KINDS)
+            and all(
+                isinstance(texts, dict)
+                and all(
+                    key.isdigit() and isinstance(text, str)
+                    for key, text in texts.items()
+                )
+                for texts in letters.values()
+            )
         ):
             raise forms.ValidationError("Invalid letters")
-        if len(letters) > MAX_LETTERS:
+        if sum(len(texts) for texts in letters.values()) > MAX_LETTERS:
             raise forms.ValidationError("Too many letters")
-        return {key: text for key, text in letters.items() if text.strip()}
+        cleaned = {
+            kind: {key: text for key, text in texts.items() if text.strip()}
+            for kind, texts in letters.items()
+        }
+        return {kind: texts for kind, texts in cleaned.items() if texts}
 
     def clean_title(self):
         """Make sure we have a non-blank(ish) title"""

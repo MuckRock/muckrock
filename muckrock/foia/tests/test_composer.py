@@ -24,7 +24,10 @@ from muckrock.foia.factories import (
 )
 from muckrock.foia.forms.composers import BaseComposerForm
 from muckrock.foia.models import FOIAComposer
-from muckrock.jurisdiction.factories import StateJurisdictionFactory
+from muckrock.jurisdiction.factories import (
+    LocalJurisdictionFactory,
+    StateJurisdictionFactory,
+)
 from muckrock.organization.factories import MembershipFactory, OrganizationFactory
 
 
@@ -331,16 +334,23 @@ def test_composer_form_takes_letters_only_with_the_editor():
 @pytest.mark.parametrize(
     "posted, expected",
     [
-        ('{"12": "Dear { agency name }", "13": "  "}', {"12": "Dear { agency name }"}),
-        (None, {"9": "Kept"}),
-        ('{"Texas": "Dear"}', "error"),
+        (
+            '{"agencies": {"12": "Dear { agency name }", "13": "  "},'
+            ' "jurisdictions": {"14": "Hi"}}',
+            {"agencies": {"12": "Dear { agency name }"}, "jurisdictions": {"14": "Hi"}},
+        ),
+        ('{"agencies": {"13": " "}}', {}),
+        (None, {"agencies": {"9": "Kept"}}),
+        ('{"agencies": {"Texas": "Dear"}}', "error"),
+        ('{"12": "Dear"}', "error"),
+        ('{"agencies": ["Dear"]}', "error"),
         ('["Dear"]', "error"),
     ],
 )
 def test_composer_form_cleans_letters(posted, expected):
-    """Letters are text by jurisdiction pk; blank ones are dropped, and a form
-    without them keeps the saved ones"""
-    composer = FOIAComposerFactory(letters={"9": "Kept"})
+    """Letters are text by agency pk and by jurisdiction pk; blank ones are
+    dropped, and a form without them keeps the saved ones"""
+    composer = FOIAComposerFactory(letters={"agencies": {"9": "Kept"}})
     data = QueryDict(mutable=True)
     data.update({"title": "Title", "action": "save"})
     if posted is not None:
@@ -362,7 +372,9 @@ def test_request_uses_the_letter_written_for_its_agency_alone():
     courts = AgencyFactory(name="State Courts", jurisdiction=state)
     composer = FOIAComposerFactory(
         requested_docs="Emails",
-        letters={str(police.pk): "Hi { agency name }:\n\n{ requested docs }"},
+        letters={
+            "agencies": {str(police.pk): "Hi { agency name }:\n\n{ requested docs }"}
+        },
     )
     to_police = FOIARequestFactory(composer=composer, agency=police)
     to_courts = FOIARequestFactory(composer=composer, agency=courts)
@@ -370,3 +382,37 @@ def test_request_uses_the_letter_written_for_its_agency_alone():
     assert sent.communication == "Hi State Police:\n\nEmails"
     sent = to_courts.create_initial_communication(composer.user, None)
     assert sent.communication == "Template: Emails"
+
+
+@pytest.mark.django_db
+def test_request_uses_its_states_letter_unless_its_agency_has_its_own():
+    """A state's letter goes to its agencies without letters of their own, but
+    not to a city with its own template"""
+    FOIATemplateFactory.create(template="Template: { requested docs }")
+    state = StateJurisdictionFactory()
+    city = LocalJurisdictionFactory(parent=state)
+    FOIATemplateFactory.create(name="City", jurisdiction=city)
+    police = AgencyFactory(name="State Police", jurisdiction=state)
+    courts = AgencyFactory(name="State Courts", jurisdiction=state)
+    city_police = AgencyFactory(name="City Police", jurisdiction=city)
+    composer = FOIAComposerFactory(
+        requested_docs="Emails",
+        letters={
+            "agencies": {str(police.pk): "Police: { requested docs }"},
+            "jurisdictions": {
+                str(state.pk): "State: { requested docs }",
+                str(city.pk): "City: { requested docs }",
+            },
+        },
+    )
+    sent = {
+        agency.name: FOIARequestFactory(composer=composer, agency=agency)
+        .create_initial_communication(composer.user, None)
+        .communication
+        for agency in (police, courts, city_police)
+    }
+    assert sent == {
+        "State Police": "Police: Emails",
+        "State Courts": "State: Emails",
+        "City Police": "City: Emails",
+    }
