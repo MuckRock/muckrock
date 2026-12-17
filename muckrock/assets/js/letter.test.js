@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { editableText, fillLetter, templateGroups, templateLabel } from "./letter";
+import { fillLetter, groupsOf, groupTemplate, tabsOf } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -64,41 +64,56 @@ describe("fillLetter", () => {
   });
 });
 
-describe("templateGroups", () => {
-  it("groups agencies by the template they get, in the order they were chosen", () => {
-    const standard = { id: 1, jurisdiction: null, text: "" };
-    const state = { id: 2, jurisdiction: "Massachusetts", text: "" };
-    const agency = (id, template) => ({ id, name: `Agency ${id}`, template, values: {} });
-    const groups = templateGroups({
-      tags: [],
-      editable: 1,
-      templates: [standard, state],
-      agencies: [agency(1, 2), agency(2, 1), agency(3, 2), agency(4, null)],
-    });
-    expect(groups.map(({ template, agencies }) => [templateLabel(template), agencies.map(({ id }) => id)])).toEqual([
-      ["Massachusetts template", [1, 3]],
-      ["Standard template", [2]],
+describe("letters by group", () => {
+  const STATE = { id: 1, jurisdiction: "Massachusetts", text: "Dear { agency name }:\n\n{ requested docs }\n\n{ closing }" };
+  const CITY = { id: 2, jurisdiction: "Boston", text: "Boston: { requested docs }" };
+  const agency = (id, name, group, extra = {}) => ({
+    id,
+    name,
+    group,
+    template: 1,
+    values: { "agency name": name, closing: "Thanks" },
+    no_proxy_values: null,
+    ...extra,
+  });
+  const proxied = agency(3, "State Police", 10, {
+    values: { "agency name": "State Police", closing: "Filed by a filer" },
+    no_proxy_values: { closing: "Thanks" },
+  });
+  const boston = { id: 30, name: "Boston, MA", local: true, template: 2 };
+  const language = {
+    tags: [],
+    templates: [STATE, CITY],
+    groups: [
+      { id: 20, name: "Federal", local: false, template: 1 },
+      { id: 10, name: "Massachusetts", local: false, template: 1 },
+      boston,
+    ],
+    agencies: [agency(1, "Boston Police", 30, { template: 2 }), agency(2, "FBI", 20), proxied],
+  };
+
+  it("puts the states first, then the localities, each in the order they were chosen", () => {
+    expect(groupsOf(language).map(({ group, agencies }) => [group.name, agencies.map(({ id }) => id)])).toEqual([
+      ["Federal", [2]],
+      ["Massachusetts", [3]],
+      ["Boston, MA", [1]],
     ]);
   });
-});
 
-describe("editableText", () => {
-  const language = (text) => ({
-    tags: [],
-    editable: 1,
-    templates: [{ id: 1, jurisdiction: null, text }],
-    agencies: [],
+  it("writes each group's letter in its template language", () => {
+    const [federal] = language.groups;
+    expect(groupTemplate(language, federal)).toBe(STATE.text);
+    expect(groupTemplate(language, boston)).toBe(CITY.text);
+    expect(groupTemplate(language, { ...federal, template: null })).toBeNull();
   });
 
-  it("puts the requester's text into the template to edit", () => {
-    expect(editableText(language("Hi,\n\n{ requested docs }\n\nBye"), "Emails")).toBe("Hi,\n\nEmails\n\nBye");
-  });
-
-  it("keeps the requester's text when the template has no place for it", () => {
-    expect(editableText(language("Hi,"), "Emails")).toBe("Hi,\n\nEmails");
-  });
-
-  it("has nothing to edit without a template", () => {
-    expect(editableText({ ...language(""), editable: null }, "Emails")).toBeNull();
+  it("gives each agency with its own letter a tab after the groups, dropping groups left empty", () => {
+    const tabs = tabsOf(language, new Set([3, 1]));
+    expect(tabs.map(({ key, agencies, custom }) => [key, agencies.map(({ id }) => id), custom])).toEqual([
+      ["group-20", [2], false],
+      ["agency-1", [1], true],
+      ["agency-3", [3], true],
+    ]);
+    expect(tabs[2].group.name).toBe("Massachusetts");
   });
 });

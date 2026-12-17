@@ -83,20 +83,20 @@ describe("plain profile", () => {
 
 describe("template placeholders", () => {
   it("reads each placeholder as one node and writes it back as typed", () => {
-    const text = "Pursuant to the { law name } ({ short name }), within { days }.\n\n{ closing }";
+    const text = "Pursuant to the { law name } ({ short name }):\n\n{ requested docs }\n\n{ closing }";
     const doc = parseMarkdown(text, "plain");
     const tags = [];
     doc.descendants((node) => {
       if (node.type.name === "template_tag") tags.push(node.attrs.name);
     });
-    expect(tags).toEqual(["law name", "short name", "days", "closing"]);
+    expect(tags).toEqual(["law name", "short name", "requested docs", "closing"]);
     expect(serializeMarkdown(doc, "plain")).toBe(text);
   });
 
   it("leaves unknown or misspaced braces as text", () => {
-    const doc = parseMarkdown("{ lawname } {law name} { requested docs }", "plain");
+    const doc = parseMarkdown("{ lawname } {law name} { requested  docs }", "plain");
     expect(doc.firstChild.childCount).toBe(1);
-    expect(doc.textContent).toBe("{ lawname } {law name} { requested docs }");
+    expect(doc.textContent).toBe("{ lawname } {law name} { requested  docs }");
   });
 
   it("are plain text in Markdown fields", () => {

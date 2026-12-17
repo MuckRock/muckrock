@@ -15,6 +15,7 @@ from muckrock.foia.factories import FOIATemplateFactory
 from muckrock.foia.models import FOIATemplate
 from muckrock.jurisdiction.factories import (
     FederalJurisdictionFactory,
+    LocalJurisdictionFactory,
     StateJurisdictionFactory,
 )
 
@@ -308,6 +309,18 @@ class TestFOIATemplateQuerySet(TestCase):
         agencies = [self.agency, AgencyFactory()]
         assert FOIATemplate.objects.for_agencies(agencies) == self.generic_template
         assert FOIATemplate.objects.for_agencies([]) == self.generic_template
+
+    @pytest.mark.django_db
+    def test_a_city_gets_its_own_letter_only_with_its_own_template(self):
+        """A locality's requests get its state's letter unless its template differs"""
+        state = StateJurisdictionFactory()
+        FOIATemplateFactory.create(name="State", jurisdiction=state)
+        city = LocalJurisdictionFactory(parent=state)
+        town = LocalJurisdictionFactory(name="Cambridge", parent=state)
+        FOIATemplateFactory.create(name="City", jurisdiction=city)
+        assert FOIATemplate.objects.letter_jurisdiction(city) == city
+        assert FOIATemplate.objects.letter_jurisdiction(town) == state
+        assert FOIATemplate.objects.letter_jurisdiction(state) == state
 
 
 class TestFOIATemplate(TestCase):

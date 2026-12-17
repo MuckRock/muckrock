@@ -9,10 +9,24 @@ export interface LetterTemplate {
   text: string;
 }
 
+/**
+ * Agencies that get the same letter: a state's, the federal government's, or
+ * a locality's with template language of its own.
+ */
+export interface LetterGroup {
+  /** The jurisdiction's id, which the requester's letter for the group is kept under */
+  id: number;
+  name: string;
+  local: boolean;
+  template: number | null;
+}
+
 export interface LetterAgency {
   id: number;
   name: string;
-  /** The template this agency gets, unless the requester edits it */
+  /** The id of the group whose letter this agency gets */
+  group: number;
+  /** The template this agency gets, unless the requester writes their own letter */
   template: number | null;
   /** Filled in as sent; the proxy filer's name is a stand-in */
   values: TagValues;
@@ -23,11 +37,13 @@ export interface LetterAgency {
 /** The agency endpoint's answer: see agency.views.template_language */
 export interface TemplateLanguage {
   tags: { name: string; description: string }[];
-  /** The template the requester starts from when editing the template language */
-  editable: number | null;
   templates: LetterTemplate[];
+  groups: LetterGroup[];
   agencies: LetterAgency[];
 }
+
+/** The requester's own letters, by agency id */
+export type Letters = Record<string, string>;
 
 /**
  * A run of a letter's text: template language, the requester's text, a
@@ -102,35 +118,59 @@ export function fillLetter(template: string, docs: string, values: TagValues): L
     .filter((part) => part.text || (part.kind === "docs" && !docs));
 }
 
-/** The agencies that share each template, in the order the agencies were chosen. */
-export function templateGroups({ templates, agencies }: TemplateLanguage) {
-  const groups = new Map<number, { template: LetterTemplate; agencies: LetterAgency[] }>();
-  for (const agency of agencies) {
-    const template = templates.find(({ id }) => id === agency.template);
-    if (template) {
-      if (!groups.has(template.id)) {
-        groups.set(template.id, { template, agencies: [] });
-      }
-      groups.get(template.id)!.agencies.push(agency);
-    }
-  }
-  return [...groups.values()];
+/** The chosen agencies in each group, states first, each in the order they were chosen. */
+export function groupsOf({ groups, agencies }: TemplateLanguage) {
+  return groups
+    .map((group) => ({ group, agencies: agencies.filter((agency) => agency.group === group.id) }))
+    .filter(({ agencies }) => agencies.length)
+    .sort(
+      (a, b) =>
+        Number(a.group.local) - Number(b.group.local) ||
+        agencies.indexOf(a.agencies[0]) - agencies.indexOf(b.agencies[0]),
+    );
 }
 
-export const templateLabel = ({ jurisdiction }: LetterTemplate) =>
-  jurisdiction ? `${jurisdiction} template` : "Standard template";
+
+/** What each placeholder becomes for this agency. */
+export function agencyValues(agency: LetterAgency, noProxy: boolean): TagValues {
+  return noProxy ? { ...agency.values, ...agency.no_proxy_values } : agency.values;
+}
+
+/** Will a volunteer filer send this agency's letter? */
+export const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no_proxy_values && !noProxy;
+
+const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
+  templates.find((template) => template.id === id)?.text ?? null;
+
+/** The template language a group's letter is written in, or null without one. */
+export const groupTemplate = (language: TemplateLanguage, group: LetterGroup) =>
+  templateText(language, group.template);
+
+/** A letter the requester sends: a group's template language, or one customized for an agency. */
+export interface LetterTab {
+  key: string;
+  group: LetterGroup;
+  agencies: LetterAgency[];
+  custom: boolean;
+}
 
 /**
- * The whole letter to start editing from, with the requester's text in place,
- * or null without a template.
+ * Each letter the chosen agencies get: the groups' template language, states
+ * first, then the agencies with letters of their own, each in the order chosen.
+ *
+ * A group whose agencies all have their own letters has no tab.
  */
-export function editableText(language: TemplateLanguage, docs: string): string | null {
-  const template = language.templates.find(({ id }) => id === language.editable);
-  if (!template) {
-    return null;
-  }
-  const marker = tagText(REQUESTED_DOCS);
-  return template.text.includes(marker)
-    ? template.text.split(marker).join(docs)
-    : `${template.text}\n\n${docs}`;
+export function tabsOf(language: TemplateLanguage, custom: Set<number>): LetterTab[] {
+  const groups = groupsOf(language);
+  const shared = groups
+    .map(({ group, agencies }) => ({ group, agencies: agencies.filter((agency) => !custom.has(agency.id)) }))
+    .filter(({ agencies }) => agencies.length)
+    .map(({ group, agencies }) => ({ key: `group-${group.id}`, group, agencies, custom: false }));
+  const own = language.agencies
+    .filter((agency) => custom.has(agency.id))
+    .flatMap((agency) => {
+      const group = groups.find(({ group }) => group.id === agency.group)?.group;
+      return group ? [{ key: `agency-${agency.id}`, group, agencies: [agency], custom: true }] : [];
+    });
+  return [...shared, ...own];
 }

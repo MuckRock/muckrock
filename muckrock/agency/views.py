@@ -20,6 +20,7 @@ from django.views.generic.edit import FormView
 import codecs
 import re
 from datetime import date
+from functools import cache
 from hashlib import md5
 from string import capwords
 from time import time
@@ -44,7 +45,7 @@ from muckrock.core.views import (
 )
 from muckrock.foia.filters import FOIAFileFilterSet
 from muckrock.foia.models import FOIAFile, FOIALogEntry, FOIATemplate
-from muckrock.foia.models.templates import TEMPLATE_TAGS
+from muckrock.foia.models.templates import REQUESTED_DOCS_TAG, TEMPLATE_TAGS
 from muckrock.jurisdiction.forms import FlagForm
 from muckrock.jurisdiction.models import Jurisdiction
 from muckrock.task.models import FlaggedTask, ReviewAgencyTask
@@ -180,51 +181,63 @@ def boilerplate(request):
 
 
 def template_language(request):
-    """Each request template the given agencies use, which one each agency gets,
-    and what each placeholder becomes for each agency"""
+    """The agencies grouped by the letter they get, each group's template, and
+    what each placeholder becomes for each agency"""
     agency_pks = [pk for pk in request.GET.getlist("agencies") if pk.isdigit()]
     agencies = list(
         Agency.objects.filter(pk__in=agency_pks).select_related(
             "jurisdiction__parent__law", "jurisdiction__law"
         )
     )
-    by_jurisdiction = {}
+    template_for = cache(FOIATemplate.objects.for_jurisdiction)
+    groups = {}
+    group_of = {}
     for agency in agencies:
-        if agency.jurisdiction_id not in by_jurisdiction:
-            by_jurisdiction[agency.jurisdiction_id] = (
-                FOIATemplate.objects.for_jurisdiction(agency.jurisdiction)
-            )
-    editable = FOIATemplate.objects.for_agencies(agencies)
-    templates = {t.pk: t for t in [editable, *by_jurisdiction.values()] if t}
+        jurisdiction = FOIATemplate.objects.letter_jurisdiction(
+            agency.jurisdiction, template_for
+        )
+        template = template_for(jurisdiction)
+        groups.setdefault(
+            jurisdiction.pk,
+            {
+                "id": jurisdiction.pk,
+                "name": "Federal" if jurisdiction.level == "f" else str(jurisdiction),
+                "local": jurisdiction.level == "l",
+                "template": template.pk if template else None,
+            },
+        )
+        group_of[agency.pk] = jurisdiction.pk
+    templates = {
+        t.pk: t for t in map(template_for, (a.jurisdiction for a in agencies)) if t
+    }
 
     def agency_data(agency):
-        template = by_jurisdiction[agency.jurisdiction_id]
-        if not template:
-            return {
-                "id": agency.pk,
-                "name": agency.name,
-                "template": None,
-                "values": {},
-                "no_proxy_values": None,
-            }
-        values = template.preview_values(agency, request.user)
-        own = template.preview_values(agency, request.user, no_proxy=True)
-        return {
+        template = template_for(agency.jurisdiction)
+        data = {
             "id": agency.pk,
             "name": agency.name,
-            "template": template.pk,
-            "values": values,
-            # What changes if the requester files without the proxy
-            "no_proxy_values": None if own == values else own,
+            "group": group_of[agency.pk],
+            "template": template.pk if template else None,
+            "values": {},
+            "no_proxy_values": None,
         }
+        if template:
+            values = template.preview_values(agency, request.user)
+            own = template.preview_values(agency, request.user, no_proxy=True)
+            data["values"] = values
+            # What changes if the requester files without the proxy
+            data["no_proxy_values"] = None if own == values else own
+        return data
 
     return JsonResponse(
         {
             "tags": [
                 {"name": name, "description": description}
-                for name, description in TEMPLATE_TAGS.items()
+                for name, description in [
+                    *TEMPLATE_TAGS.items(),
+                    (REQUESTED_DOCS_TAG[2:-2], "Your request for records goes here"),
+                ]
             ],
-            "editable": editable.pk if editable else None,
             "templates": [
                 {
                     "id": template.pk,
@@ -235,6 +248,7 @@ def template_language(request):
                 }
                 for template in templates.values()
             ],
+            "groups": list(groups.values()),
             "agencies": [agency_data(agency) for agency in agencies],
         }
     )
