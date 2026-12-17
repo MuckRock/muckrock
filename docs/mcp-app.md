@@ -94,6 +94,30 @@ curl -X POST https://mcp.muckrock.com/mcp \
 
 Then call `whoami` from the MCP Inspector with a token.
 
+## Review apps
+
+Each review app gets a companion MCP app, named like the review app with
+`-pip-` swapped for `-mcp-` (`muckrock-mcp-2393-mcp-r-abc123`), so MCP changes
+are QA'd on the PR's review app. `muckrock/mcp_server/review_app.py` runs it:
+
+| Hook            | Command   | What it does                                                    |
+| --------------- | --------- | --------------------------------------------------------------- |
+| `postdeploy.sh` | `create`  | creates the companion once the review app's database is migrated |
+| release phase   | `release` | on each later push, syncs config and rebuilds at the new commit |
+| `teardown.sh`   | `destroy` | deletes the companion                                           |
+
+The companion attaches the review app's own add-ons, copies its config (less
+`HEROKU_*` and add-on vars), sets the MCP vars and builds the same commit from
+GitHub. Production's release phase runs the `release` command too; it does
+nothing outside a review app.
+
+To QA, find the companion's URL with `heroku apps:info -a <companion>` and point
+the MCP Inspector at `<url>/mcp` with a staging Squarelet token. The companion
+finishes building a few minutes after the review app.
+
+Failures never fail the review app. Search its release or postdeploy log for
+`MCP companion`: the line names the error, or links the companion's build log.
+
 ## Keeping config in sync
 
 Heroku can't share config between apps, so a rotated secret has to be set on
