@@ -25,12 +25,14 @@ REVIEW_CONFIG = {
     "SECRET_KEY": "s",
     "DATABASE_URL": "postgres://review",
     "REDIS_URL": "redis://review",
+    "FIXIE_URL": "http://fixie",
     "HEROKU_APP_NAME": REVIEW,
     "HEROKU_BRANCH": "b",
     "WEB_CONCURRENCY": "3",
 }
 COMPANION_CONFIG = {
     "SECRET_KEY": "s",
+    "FIXIE_URL": "http://fixie",
     "PROCFILE": "Procfile.mcp",
     "MCP_RESOURCE_URL": f"{WEB_URL}mcp",
     "MCP_ALLOWED_HOSTS": f"{COMPANION}-0123456789ab.herokuapp.com",
@@ -51,8 +53,8 @@ class CompanionNameTests(SimpleTestCase):
         assert len(name) == 30
 
 
-class ReviewAppTests(SimpleTestCase):
-    """The create, release and destroy commands against a fake Heroku API"""
+class FakeHerokuTestCase(SimpleTestCase):
+    """Runs commands against a fake Heroku API"""
 
     def setUp(self):
         self.heroku = requests_mock.Mocker()
@@ -91,13 +93,14 @@ class ReviewAppTests(SimpleTestCase):
             json=[
                 {"name": "DATABASE", "addon": {"id": "pg-id"}},
                 {"name": "REDIS", "addon": {"id": "redis-id"}},
+                {"name": "FIXIE", "addon": {"id": "fixie-id"}},
             ],
         )
         m.get(
             f"{API}/apps/{COMPANION}/addon-attachments",
             json=[{"name": name} for name in companion_attachments],
         )
-        m.post(f"{API}/addon-attachments", json={})
+        m.post(f"{API}/addon-attachments", json=self.attach)
         m.get(f"{API}/apps/{REVIEW}/config-vars", json=REVIEW_CONFIG)
         m.get(f"{API}/apps/{COMPANION}/config-vars", json=companion_config or {})
         m.patch(f"{API}/apps/{COMPANION}/config-vars", json={})
@@ -110,6 +113,14 @@ class ReviewAppTests(SimpleTestCase):
         m.post(
             f"{API}/apps/{COMPANION}/builds", json={"output_stream_url": "https://out"}
         )
+
+    @staticmethod
+    def attach(request, context):
+        """Attach an add-on, refusing Fixie as Heroku does"""
+        if request.json()["name"] == "FIXIE":
+            context.status_code = 422
+            return {"id": "invalid_params", "message": "can only be attached once"}
+        return {}
 
     def run_main(self, command, env=None):
         """Run a command as a review app would, returning its exit code"""
@@ -126,6 +137,10 @@ class ReviewAppTests(SimpleTestCase):
             for r in self.heroku.request_history
             if r.method == method and r.path == path.lower()
         ]
+
+
+class DeployTests(FakeHerokuTestCase):
+    """Creating and updating the companion"""
 
     def test_create_builds_a_companion_from_the_review_apps_commit(self):
         self.fake_heroku(companion_exists=False)
@@ -155,6 +170,7 @@ class ReviewAppTests(SimpleTestCase):
         assert self.sent("POST", "/addon-attachments") == [
             {"addon": "pg-id", "app": COMPANION, "name": "DATABASE"},
             {"addon": "redis-id", "app": COMPANION, "name": "REDIS"},
+            {"addon": "fixie-id", "app": COMPANION, "name": "FIXIE"},
         ]
         assert self.sent("PATCH", f"/apps/{COMPANION}/config-vars") == [
             COMPANION_CONFIG
@@ -246,8 +262,33 @@ class ReviewAppTests(SimpleTestCase):
         self.run_main("release")
 
         assert self.sent("POST", "/addon-attachments") == [
-            {"addon": "redis-id", "app": COMPANION, "name": "REDIS"}
+            {"addon": "redis-id", "app": COMPANION, "name": "REDIS"},
+            {"addon": "fixie-id", "app": COMPANION, "name": "FIXIE"},
         ]
+
+    def test_an_add_on_that_cannot_be_shared_has_its_config_copied(self):
+        self.fake_heroku(companion_attachments=["DATABASE", "REDIS"])
+
+        self.run_main("release")
+
+        (patch,) = self.sent("PATCH", f"/apps/{COMPANION}/config-vars")
+        assert patch["FIXIE_URL"] == "http://fixie"
+        assert "DATABASE_URL" not in patch
+        assert len(self.sent("POST", f"/apps/{COMPANION}/builds")) == 1
+        assert self.stderr.getvalue() == ""
+
+    def test_other_attachment_errors_stop_the_deploy(self):
+        self.fake_heroku()
+        self.heroku.post(f"{API}/addon-attachments", status_code=403, text="denied")
+
+        self.run_main("release")
+
+        assert "denied" in self.stderr.getvalue()
+        assert self.sent("PATCH", f"/apps/{COMPANION}/config-vars") == []
+
+
+class DestroyAndGuardTests(FakeHerokuTestCase):
+    """Deleting the companion, and when the commands do nothing"""
 
     def test_destroy_deletes_the_companion(self):
         self.fake_heroku()
@@ -276,9 +317,12 @@ class ReviewAppTests(SimpleTestCase):
 
     def test_an_api_failure_is_reported_without_failing_the_release(self):
         self.fake_heroku()
-        self.heroku.get(f"{API}/apps/{REVIEW}/addon-attachments", status_code=500)
+        self.heroku.get(
+            f"{API}/apps/{REVIEW}/addon-attachments", status_code=500, text="outage"
+        )
 
         assert self.run_main("release") == 0
 
         assert "MCP companion release failed" in self.stderr.getvalue()
+        assert "outage" in self.stderr.getvalue()
         assert self.sent("POST", f"/apps/{COMPANION}/builds") == []

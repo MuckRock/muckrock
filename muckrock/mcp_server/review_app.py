@@ -107,13 +107,19 @@ def create_app(heroku, name, review):
 
 def attach_addons(heroku, review_name, name):
     """Attach each of the review app's add-ons to the companion, under the
-    same name, and return those names"""
+    same name, and return the names now attached.
+
+    An add-on that refuses a second attachment, such as Fixie, is left out,
+    so its config vars are copied instead.
+    """
     attachments = heroku.request("GET", f"/apps/{review_name}/addon-attachments")
-    existing = {
+    attached = {
         a["name"] for a in heroku.request("GET", f"/apps/{name}/addon-attachments")
     }
     for attachment in attachments:
-        if attachment["name"] not in existing:
+        if attachment["name"] in attached:
+            continue
+        try:
             heroku.request(
                 "POST",
                 "/addon-attachments",
@@ -123,7 +129,13 @@ def attach_addons(heroku, review_name, name):
                     "name": attachment["name"],
                 },
             )
-    return [a["name"] for a in attachments]
+        except requests.HTTPError as exc:
+            if exc.response.status_code != 422:
+                raise
+            print(f"Copying {attachment['name']} config: {exc.response.text}")
+        else:
+            attached.add(attachment["name"])
+    return attached
 
 
 def sync_config(heroku, review_name, companion, attachment_names):
@@ -210,7 +222,9 @@ def main(argv=None):
             deploy(heroku, review_name, create=argv[0] == "create")
     # A broken companion must not fail the review app's own release
     except Exception as exc:  # pylint: disable=broad-exception-caught
-        print(f"MCP companion {argv[0]} failed: {exc!r}", file=sys.stderr)
+        # Heroku's reason is in the body, not the status line
+        body = getattr(getattr(exc, "response", None), "text", "")
+        print(f"MCP companion {argv[0]} failed: {exc!r} {body}", file=sys.stderr)
     return 0
 
 
