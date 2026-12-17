@@ -6208,14 +6208,8 @@ html {
   display: none;
 }
 
-.new-request .letter-preview__actions {
-  margin: 0.59375rem 0 0;
-  justify-content: flex-end;
-  display: flex;
-}
-
 .new-request .letter-preview__customize {
-  margin: 0;
+  margin: 0 0 0 auto;
 }
 
 .new-request .letter-preview__editor .markdown-editor__content {

@@ -18,7 +18,7 @@ export interface LetterEditorParams {
   docs: string;
   descriptions: TagValues;
   label: string;
-  /** Read-only until the requester chooses to customize the letter */
+  /** Only a letter the requester customized can be changed */
   editable: boolean;
   /** Called with the letter as written, or null once it's back to the template */
   onchange(text: string | null): void;
@@ -103,16 +103,12 @@ export function letterEditor(node: HTMLElement, initial: LetterEditorParams) {
 
   return {
     update(next: LetterEditorParams) {
-      const unlocked = next.editable && !params.editable;
       params = next;
       // Reloading would drop the undo history, so only a letter changed elsewhere is
       if (normalize(next.text) !== normalize(editor.getMarkdown())) {
         editor.setMarkdown(next.text);
       }
       show();
-      if (unlocked) {
-        editor.focus();
-      }
     },
     destroy() {
       editor.destroy();

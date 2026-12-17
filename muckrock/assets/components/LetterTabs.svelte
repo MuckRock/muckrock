@@ -1,14 +1,13 @@
 <script>
   /**
-   * A tab for each letter the chosen agencies get, named for its jurisdiction:
-   * one per state, then one per locality with template language of its own.
-   * Each holds the letter in an editor, read-only until the requester chooses
-   * to customize it, showing it as each agency gets it or as the template it
-   * starts from.
+   * A tab for each letter the chosen agencies get: one per state, then one per
+   * locality with template language of its own, then one per agency the
+   * requester customized a letter for. Each shows its letter as each agency
+   * gets it, or as its template; only a customized letter can be edited.
    */
   import { tick } from "svelte";
 
-  import { agencyValues, groupsOf, groupText, isProxied } from "../js/letter";
+  import { agencyValues, groupTemplate, isProxied, tabsOf } from "../js/letter";
   import { letterEditor } from "../js/letterEditor";
 
   let { id, onletter } = $props();
@@ -18,12 +17,13 @@
   let letters = $state({});
   let noProxy = $state(false);
   let selected = $state(null);
-  /** The agency each group's letter is shown to, by group id, or TEMPLATE */
+  let panel = $state();
+  /** The agency each tab's letter is shown to, by tab key, or TEMPLATE */
   let previews = $state({});
+  /** Agencies given letters of their own this visit, kept even once undone back to the template */
+  let customizing = $state({});
 
   const TEMPLATE = "template";
-  /** The groups whose letters the requester chose to customize, by group id */
-  let customizing = $state({});
 
   /** Show the letters for this template language, the requester's text, and their choices. */
   export function update(next) {
@@ -35,38 +35,40 @@
 
   const list = new Intl.ListFormat("en", { type: "conjunction" });
 
-  let groups = $derived(language ? groupsOf(language) : []);
-  let current = $derived(groups.find(({ group }) => group.id === selected) ?? groups[0]);
-  let name = $derived(current?.group.name ?? "");
+  let custom = $derived(new Set([...Object.keys(letters), ...Object.keys(customizing)].map(Number)));
+  let tabs = $derived(language ? tabsOf(language, custom) : []);
+  let current = $derived(tabs.find((tab) => tab.key === selected) ?? tabs[0]);
+  let name = $derived(current ? tabName(current) : "");
   let descriptions = $derived(Object.fromEntries((language?.tags ?? []).map((tag) => [tag.name, tag.description])));
   let previewed = $derived.by(() => {
     if (!current) return null;
-    const choice = previews[current.group.id];
-    if (choice === TEMPLATE) return null;
+    const choice = previews[current.key];
+    if (choice === TEMPLATE && !current.custom) return null;
     return current.agencies.find((agency) => String(agency.id) === choice) ?? current.agencies[0];
   });
   let values = $derived(previewed ? agencyValues(previewed, noProxy) : {});
-  let text = $derived(current ? groupText(language, current.group, letters) : null);
-  let template = $derived(current ? groupText(language, current.group, {}) : null);
-  let written = $derived(current ? current.group.id in letters : false);
-  // Stays editable once customized, so undoing back to the template doesn't lock it mid-edit
-  let editable = $derived(current ? written || !!customizing[current.group.id] : false);
+  let template = $derived(current ? groupTemplate(language, current.group) : null);
+  let text = $derived(current?.custom ? (letters[current.agencies[0].id] ?? template) : template);
   let proxied = $derived(current ? current.agencies.filter((agency) => isProxied(agency, noProxy)) : []);
+
+  function tabName(tab) {
+    return tab.custom ? tab.agencies[0].name : tab.group.name;
+  }
 
   function agencyNames(agencies) {
     return list.format(agencies.map((agency) => agency.name));
   }
 
-  async function choose(groupId, focus = false) {
-    selected = groupId;
+  async function choose(key, focus = false) {
+    selected = key;
     if (focus) {
       await tick();
-      document.getElementById(`${id}-tab-${groupId}`)?.focus();
+      document.getElementById(`${id}-tab-${key}`)?.focus();
     }
   }
 
   function tabKeydown(event, index) {
-    const last = groups.length - 1;
+    const last = tabs.length - 1;
     const moves = {
       ArrowRight: index === last ? 0 : index + 1,
       ArrowLeft: index === 0 ? last : index - 1,
@@ -75,14 +77,21 @@
     };
     if (event.key in moves) {
       event.preventDefault();
-      choose(groups[moves[event.key]].group.id, true);
+      choose(tabs[moves[event.key]].key, true);
     }
+  }
+
+  async function customize(agency) {
+    customizing[agency.id] = true;
+    selected = `agency-${agency.id}`;
+    await tick();
+    panel?.querySelector(".ProseMirror")?.focus();
   }
 </script>
 
 <section class="letter-preview" aria-labelledby="{id}-heading">
   <h3 id="{id}-heading" class="letter-preview__heading">
-    {groups.length > 1 ? `Your ${groups.length} letters` : "Your letter"}
+    {tabs.length > 1 ? `Your ${tabs.length} letters` : "Your letter"}
   </h3>
 
   {#if !language}
@@ -90,21 +99,21 @@
   {:else if !current}
     <p class="letter-preview__note">Choose an agency to see the letter it gets.</p>
   {:else}
-    {#if groups.length > 1}
+    {#if tabs.length > 1}
       <div class="letter-preview__tabs" role="tablist" aria-labelledby="{id}-heading">
-        {#each groups as { group }, index (group.id)}
+        {#each tabs as tab, index (tab.key)}
           <button
             type="button"
             role="tab"
-            id="{id}-tab-{group.id}"
+            id="{id}-tab-{tab.key}"
             class="letter-preview__tab"
-            aria-selected={group.id === current.group.id}
+            aria-selected={tab.key === current.key}
             aria-controls="{id}-panel"
-            tabindex={group.id === current.group.id ? 0 : -1}
-            onclick={() => choose(group.id)}
+            tabindex={tab.key === current.key ? 0 : -1}
+            onclick={() => choose(tab.key)}
             onkeydown={(event) => tabKeydown(event, index)}
           >
-            {group.name}{#if group.id in letters}<span class="letter-preview__written">, edited</span>{/if}
+            {tabName(tab)}{#if tab.custom}<span class="letter-preview__written">, customized</span>{/if}
           </button>
         {/each}
       </div>
@@ -113,27 +122,35 @@
     <div
       class="letter-preview__panel"
       id="{id}-panel"
-      role={groups.length > 1 ? "tabpanel" : undefined}
-      aria-labelledby={groups.length > 1 ? `${id}-tab-${current.group.id}` : undefined}
+      role={tabs.length > 1 ? "tabpanel" : undefined}
+      aria-labelledby={tabs.length > 1 ? `${id}-tab-${current.key}` : undefined}
+      bind:this={panel}
     >
       <div class="letter-preview__to">
         <label for="{id}-to">To</label>
         <select
           id="{id}-to"
           value={previewed ? String(previewed.id) : TEMPLATE}
-          onchange={(event) => (previews[current.group.id] = event.currentTarget.value)}
+          onchange={(event) => (previews[current.key] = event.currentTarget.value)}
         >
           {#each current.agencies as agency (agency.id)}
             <option value={String(agency.id)}>{agency.name}</option>
           {/each}
-          <option value={TEMPLATE}>Any {name} agency (template)</option>
+          {#if !current.custom}
+            <option value={TEMPLATE}>Any {name} agency (template)</option>
+          {/if}
         </select>
+        {#if !current.custom && previewed && text != null}
+          <button type="button" class="letter-preview__customize" onclick={() => customize(previewed)}>
+            Customize letter
+          </button>
+        {/if}
       </div>
 
       {#if text == null}
         <p class="letter-preview__note">There’s no template language for {name} yet.</p>
       {:else}
-        {#key current.group.id}
+        {#key current.key}
           <div
             class="letter-preview__editor"
             use:letterEditor={{
@@ -143,32 +160,21 @@
               docs,
               descriptions,
               label: `${name} letter`,
-              editable,
+              editable: current.custom,
               onchange: (changed) => {
-                onletter(current.group.id, changed);
-                customizing[current.group.id] = true;
+                const [agency] = current.agencies;
+                customizing[agency.id] = true;
+                onletter(agency.id, changed);
               },
             }}
           ></div>
         {/key}
-        {#if !editable}
-          <div class="letter-preview__actions">
-            <button
-              type="button"
-              class="letter-preview__customize"
-              onclick={() => (customizing[current.group.id] = true)}
-            >
-              Customize letter
-            </button>
-          </div>
-        {/if}
       {/if}
 
-      {#if written}
+      {#if current.custom}
         <p class="letter-preview__note">
-          You changed this letter, so {current.agencies.length > 1 ? "these agencies get" : "this agency gets"} your
-          version instead of our template language for {name}. Undo your changes to use the template
-          language again.
+          Only {name} gets this letter. Undo your changes to send it our template language for {current.group.name}
+          again.
         </p>
       {/if}
       {#if proxied.length}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fillLetter, groupsOf, groupText } from "./letter";
+import { fillLetter, groupsOf, groupTemplate, tabsOf } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -100,11 +100,20 @@ describe("letters by group", () => {
     ]);
   });
 
-  it("starts a letter from its template, unless the requester wrote their own", () => {
+  it("writes each group's letter in its template language", () => {
     const [federal] = language.groups;
-    expect(groupText(language, federal, {})).toBe(STATE.text);
-    expect(groupText(language, boston, {})).toBe(CITY.text);
-    expect(groupText(language, federal, { 20: "Mine" })).toBe("Mine");
-    expect(groupText(language, { ...federal, template: null }, {})).toBeNull();
+    expect(groupTemplate(language, federal)).toBe(STATE.text);
+    expect(groupTemplate(language, boston)).toBe(CITY.text);
+    expect(groupTemplate(language, { ...federal, template: null })).toBeNull();
+  });
+
+  it("gives each agency with its own letter a tab after the groups, dropping groups left empty", () => {
+    const tabs = tabsOf(language, new Set([3, 1]));
+    expect(tabs.map(({ key, agencies, custom }) => [key, agencies.map(({ id }) => id), custom])).toEqual([
+      ["group-20", [2], false],
+      ["agency-1", [1], true],
+      ["agency-3", [3], true],
+    ]);
+    expect(tabs[2].group.name).toBe("Massachusetts");
   });
 });

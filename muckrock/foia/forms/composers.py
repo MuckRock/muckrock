@@ -195,7 +195,7 @@ class BaseComposerForm(forms.ModelForm):
         return email
 
     def clean_letters(self):
-        """The requester's letters, by state or federal jurisdiction pk"""
+        """The requester's letters, by agency pk"""
         letters = self.cleaned_data.get("letters")
         if letters is None:
             return self.instance.letters

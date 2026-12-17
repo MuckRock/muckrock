@@ -400,6 +400,22 @@ class NewAgencyTaskTests(TestCase):
             existing_foia.agency == replacement
         ), "The replacement agency should receive the rejected agency's requests."
 
+    @mock.patch("muckrock.foia.models.FOIARequest.submit")
+    def test_reject_keeps_the_letter_written_for_the_rejected_agency(self, _submit):
+        """A replacement agency gets the letter the requester wrote for the
+        agency they chose"""
+        replacement = AgencyFactory(name="Replacement Agency")
+        composer = FOIAComposerFactory(
+            requested_docs="Emails",
+            letters={str(self.agency.pk): "Hi { agency name }: { requested docs }"},
+        )
+        foia = FOIARequestFactory(agency=self.agency, composer=composer)
+        FOIACommunicationFactory(foia=foia)
+        self.task.reject(replacement)
+        assert foia.communications.first().communication == (
+            "Hi Replacement Agency: Emails"
+        )
+
     def test_spam(self):
         moderator = UserFactory()
         existing_foia = FOIARequestFactory(agency=self.agency, status="submitted")

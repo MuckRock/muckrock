@@ -181,9 +181,6 @@ describe("mountLetterPreview", () => {
     expect(options().map(([name]) => name)).toEqual(["State Police", "Any Massachusetts agency (template)"]);
     click(tabs()[2]);
     expect(editor().textContent).toBe("Boston: Emails");
-    click(element("customize"));
-    type("Hi Boston: { requested docs }");
-    expect(lettersField()).toEqual({ 30: "Hi Boston: { requested docs }" });
   });
 
   it("shows only the locality's tab when no other agency in its state was chosen", async () => {
@@ -215,41 +212,64 @@ describe("mountLetterPreview", () => {
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails and texts");
   });
 
-  it("lets the requester edit a letter once they choose to customize it", async () => {
+  it("gives an agency whose letter is customized a tab of its own", async () => {
     await mountPreview();
+    click(tabs()[1]);
+    sendTo("9");
     click(element("customize"));
+    expect(tabs().map((tab) => [tab.textContent.trim(), tab.getAttribute("aria-selected")])).toEqual([
+      ["Federal", "false"],
+      ["Massachusetts", "false"],
+      ["State Police, customized", "true"],
+    ]);
     expect(editor().getAttribute("contenteditable")).toBe("true");
     expect(element("editor").classList.contains("is-read-only")).toBe(false);
+    await vi.waitFor(() => expect(document.activeElement).toBe(editor()));
+    expect(options()).toEqual([["State Police", true]]);
     expect(element("customize")).toBeNull();
-    expect(document.activeElement).toBe(editor());
+    expect(element("panel").textContent).toContain("Only State Police gets this letter.");
     click(tabs()[1]);
+    expect(options().map(([name]) => name)).toEqual(["Boston Police", "Any Massachusetts agency (template)"]);
     expect(editor().getAttribute("contenteditable")).toBe("false");
-    click(tabs()[0]);
-    expect(editor().getAttribute("contenteditable")).toBe("true");
   });
 
-  it("keeps the requester's changes to a letter in the form", async () => {
+  it("replaces a tab whose only agency's letter is customized", async () => {
     await mountPreview();
+    click(element("customize"));
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Massachusetts", "FBI, customized"]);
+  });
+
+  it("keeps a customized letter in the form for its agency alone", async () => {
+    await mountPreview();
+    click(tabs()[1]);
+    sendTo("9");
     click(element("customize"));
     const saved = vi.fn();
     document.querySelector("#id_letters").addEventListener("change", saved);
     type("Hello { agency name }:\n\n{ requested docs }");
-    expect(lettersField()).toEqual({ 20: "Hello { agency name }:\n\n{ requested docs }" });
+    expect(lettersField()).toEqual({ 9: "Hello { agency name }:\n\n{ requested docs }" });
     expect(saved).toHaveBeenCalled();
-    expect(tabs()[0].textContent).toContain("edited");
-    expect(element("panel").textContent).toContain("You changed this letter");
+    click(tabs()[1]);
+    expect(editor().textContent).toBe("Under the Public Records Law:EmailsThanks, Jo");
   });
 
-  it("uses the template language again once the changes are undone", async () => {
-    await mountPreview({ letters: JSON.stringify({ 20: "Mine: { requested docs }" }) });
+  it("keeps a customized letter's tab once its changes are undone", async () => {
+    await mountPreview({ letters: JSON.stringify({ 9: "Mine: { requested docs }" }) });
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "State Police, customized"]);
+    click(tabs()[2]);
     expect(editor().textContent).toBe("Mine: Emails");
     expect(editor().getAttribute("contenteditable")).toBe("true");
-    expect(element("customize")).toBeNull();
-    type(STANDARD.text);
+    type(MASSACHUSETTS.text);
     expect(lettersField()).toEqual({});
-    expect(tabs()[0].textContent).not.toContain("edited");
-    expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
-    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(tabs()[2].textContent.trim()).toBe("State Police, customized");
+    expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
+  });
+
+  it("can't customize the template, only an agency's letter", async () => {
+    await mountPreview();
+    click(tabs()[1]);
+    sendTo("template");
+    expect(element("customize")).toBeNull();
   });
 
   it("asks for an agency before showing a letter", async () => {

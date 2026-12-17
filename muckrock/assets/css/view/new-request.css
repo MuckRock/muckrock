@@ -186,13 +186,8 @@
     .letter-preview__editor.is-read-only .markdown-toolbar {
       display: none;
     }
-    .letter-preview__actions {
-      display: flex;
-      justify-content: flex-end;
-      margin: calc(var(--vr) / 2) 0 0;
-    }
     .letter-preview__customize {
-      margin: 0;
+      margin: 0 0 0 auto;
     }
     .letter-preview__editor .markdown-editor__content {
       max-height: 30em;

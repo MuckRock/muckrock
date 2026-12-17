@@ -42,7 +42,7 @@ export interface TemplateLanguage {
   agencies: LetterAgency[];
 }
 
-/** The requester's own letters, by group id */
+/** The requester's own letters, by agency id */
 export type Letters = Record<string, string>;
 
 /**
@@ -142,7 +142,35 @@ export const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no
 const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
   templates.find((template) => template.id === id)?.text ?? null;
 
-/** The group's letter: the requester's own, or the template language; null without either. */
-export function groupText(language: TemplateLanguage, group: LetterGroup, letters: Letters): string | null {
-  return letters[group.id] ?? templateText(language, group.template);
+/** The template language a group's letter is written in, or null without one. */
+export const groupTemplate = (language: TemplateLanguage, group: LetterGroup) =>
+  templateText(language, group.template);
+
+/** A letter the requester sends: a group's template language, or one customized for an agency. */
+export interface LetterTab {
+  key: string;
+  group: LetterGroup;
+  agencies: LetterAgency[];
+  custom: boolean;
+}
+
+/**
+ * Each letter the chosen agencies get: the groups' template language, states
+ * first, then the agencies with letters of their own, each in the order chosen.
+ *
+ * A group whose agencies all have their own letters has no tab.
+ */
+export function tabsOf(language: TemplateLanguage, custom: Set<number>): LetterTab[] {
+  const groups = groupsOf(language);
+  const shared = groups
+    .map(({ group, agencies }) => ({ group, agencies: agencies.filter((agency) => !custom.has(agency.id)) }))
+    .filter(({ agencies }) => agencies.length)
+    .map(({ group, agencies }) => ({ key: `group-${group.id}`, group, agencies, custom: false }));
+  const own = language.agencies
+    .filter((agency) => custom.has(agency.id))
+    .flatMap((agency) => {
+      const group = groups.find(({ group }) => group.id === agency.group)?.group;
+      return group ? [{ key: `agency-${agency.id}`, group, agencies: [agency], custom: true }] : [];
+    });
+  return [...shared, ...own];
 }

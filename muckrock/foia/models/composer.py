@@ -40,7 +40,6 @@ from muckrock.foia.constants import COMPOSER_EDIT_DELAY, COMPOSER_SUBMIT_DELAY
 from muckrock.foia.exceptions import BlockedFromFilingError
 from muckrock.foia.models.file import FOIAFile
 from muckrock.foia.models.request import EMBARGO_CHOICES
-from muckrock.foia.models.templates import FOIATemplate
 from muckrock.foia.querysets import FOIAComposerQuerySet
 from muckrock.tags.models import TaggedItemBase
 
@@ -69,8 +68,8 @@ class FOIAComposer(models.Model):
     letters = models.JSONField(
         default=dict,
         blank=True,
-        help_text="The requester's own letters, by the pk of the jurisdiction "
-        "whose agencies get them in place of its template language",
+        help_text="The requester's own letters, by the pk of the agency that "
+        "gets each in place of the template language",
     )
     datetime_created = models.DateTimeField(default=timezone.now, db_index=True)
     datetime_submitted = models.DateTimeField(blank=True, null=True, db_index=True)
@@ -118,8 +117,7 @@ class FOIAComposer(models.Model):
 
     def letter_for(self, agency):
         """The requester's own letter for this agency, if they wrote one"""
-        jurisdiction = FOIATemplate.objects.letter_jurisdiction(agency.jurisdiction)
-        return self.letters.get(str(jurisdiction.pk))
+        return self.letters.get(str(agency.pk))
 
     def get_absolute_url(self):
         """The url for this object"""
