@@ -139,14 +139,6 @@ export function agencyValues(agency: LetterAgency, noProxy: boolean): TagValues 
 /** Will a volunteer filer send this agency's letter? */
 export const isProxied = (agency: LetterAgency, noProxy: boolean) => !!agency.no_proxy_values && !noProxy;
 
-/** The values every one of these agencies gets; the rest are filled in for each. */
-export function sharedValues(agencies: LetterAgency[], noProxy: boolean): TagValues {
-  const [first, ...rest] = agencies.map((agency) => agencyValues(agency, noProxy));
-  return Object.fromEntries(
-    Object.entries(first ?? {}).filter(([name, value]) => rest.every((values) => values[name] === value)),
-  );
-}
-
 const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
   templates.find((template) => template.id === id)?.text ?? null;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fillLetter, groupsOf, groupText, sharedValues } from "./letter";
+import { fillLetter, groupsOf, groupText } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -98,13 +98,6 @@ describe("letters by group", () => {
       ["Massachusetts", [3]],
       ["Boston, MA", [1]],
     ]);
-  });
-
-  it("shares only the values every agency in a state gets", () => {
-    const [boston, , police] = language.agencies;
-    expect(sharedValues([boston, police], false)).toEqual({});
-    expect(sharedValues([boston, police], true)).toEqual({ closing: "Thanks" });
-    expect(sharedValues([boston], false)).toEqual(boston.values);
   });
 
   it("starts a letter from its template, unless the requester wrote their own", () => {

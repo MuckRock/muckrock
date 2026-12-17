@@ -6181,12 +6181,7 @@ html {
   padding: 0.59375rem 0 0;
 }
 
-.new-request .letter-preview__agency {
-  margin: 0 0 0.59375rem;
-  font-size: 0.8125rem;
-}
-
-.new-request .letter-preview__for {
+.new-request .letter-preview__to {
   align-items: center;
   gap: 0.59375rem;
   margin: 0 0 0.59375rem;
@@ -6194,12 +6189,12 @@ html {
   display: flex;
 }
 
-.new-request .letter-preview__for label {
+.new-request .letter-preview__to label {
   margin: 0;
   font-weight: bold;
 }
 
-.new-request .letter-preview__for select {
+.new-request .letter-preview__to select {
   width: auto;
   margin: 0;
 }

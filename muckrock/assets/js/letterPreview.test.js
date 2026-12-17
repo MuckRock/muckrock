@@ -69,10 +69,10 @@ function type(text) {
 }
 
 const options = () =>
-  [...document.querySelectorAll(".letter-preview__for option")].map((option) => [option.textContent, option.selected]);
+  [...document.querySelectorAll(".letter-preview__to option")].map((option) => [option.textContent, option.selected]);
 
-function previewFor(value) {
-  const select = document.querySelector(".letter-preview__for select");
+function sendTo(value) {
+  const select = document.querySelector(".letter-preview__to select");
   select.value = value;
   select.dispatchEvent(new Event("change", { bubbles: true }));
   flushSync();
@@ -104,7 +104,6 @@ describe("mountLetterPreview", () => {
       ["Massachusetts", "false"],
     ]);
     expect(element("panel").getAttribute("aria-labelledby")).toBe(tabs()[0].id);
-    expect(element("agency").textContent).toBe("To FBI");
   });
 
   it("shows the state's letter in an editor, with its values filled in", async () => {
@@ -113,20 +112,23 @@ describe("mountLetterPreview", () => {
     expect(document.querySelector(".letter-preview__editor .markdown-toolbar")).not.toBeNull();
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
-    expect(options()).toEqual([["FBI", true]]);
+    expect(options()).toEqual([
+      ["FBI", true],
+      ["Any Federal agency (template)", false],
+    ]);
   });
 
-  it("previews the state's letter for the agency chosen", async () => {
+  it("shows the state's letter as each of its agencies gets it", async () => {
     await mountPreview();
     click(tabs()[1]);
-    expect(element("agency").textContent).toBe("To Boston Police and State Police");
+    expect(document.querySelector(".letter-preview__to label").textContent).toBe("To");
     expect(options()).toEqual([
       ["Boston Police", true],
       ["State Police", false],
-      ["Every Massachusetts agency", false],
+      ["Any Massachusetts agency (template)", false],
     ]);
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsThanks, Jo");
-    previewFor("9");
+    sendTo("9");
     expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
     expect(element("panel").textContent).toContain("Only state residents can file with State Police");
     click(tabs()[0]);
@@ -134,19 +136,19 @@ describe("mountLetterPreview", () => {
     expect(options()[1]).toEqual(["State Police", true]);
   });
 
-  it("leaves what differs between a state's agencies to be filled in for each", async () => {
+  it("shows the template, with every placeholder left to fill in", async () => {
     await mountPreview();
     click(tabs()[1]);
-    previewFor("every");
+    sendTo("template");
     const tags = [...editor().querySelectorAll(".template-tag")].map((tag) => tag.textContent);
-    expect(tags).toEqual(["{ closing }"]);
-    expect(editor().textContent).toContain("Under the Public Records Law:");
+    expect(tags).toEqual(["{ law name }", "{ closing }"]);
+    expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
   });
 
-  it("fills in what the agencies share once no proxy files any of them", async () => {
+  it("shows the agency's own closing once no proxy files it", async () => {
     await mountPreview();
     click(tabs()[1]);
-    previewFor("every");
+    sendTo("9");
     const noProxy = document.querySelector("#id_no_proxy");
     noProxy.checked = true;
     noProxy.dispatchEvent(new Event("change"));
@@ -174,7 +176,7 @@ describe("mountLetterPreview", () => {
     await mountPreview();
     expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "Boston, MA"]);
     click(tabs()[1]);
-    expect(element("agency").textContent).toBe("To State Police");
+    expect(options().map(([name]) => name)).toEqual(["State Police", "Any Massachusetts agency (template)"]);
     click(tabs()[2]);
     expect(editor().textContent).toBe("Boston: Emails");
     type("Hi Boston: { requested docs }");
@@ -254,6 +256,6 @@ describe("mountLetterPreview", () => {
     await stale;
     flushSync();
     expect(tabs()).toEqual([]);
-    expect(element("agency").textContent).toBe("To Boston Police");
+    expect(options()[0]).toEqual(["Boston Police", true]);
   });
 });

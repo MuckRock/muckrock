@@ -1,13 +1,13 @@
 <script>
   /**
    * A tab for each letter the chosen agencies get, named for its jurisdiction:
-   * one per state, then one per locality with template language of its own. Each holds the letter in an
-   * editor, where the requester can change it and preview it as each agency
-   * gets it.
+   * one per state, then one per locality with template language of its own.
+   * Each holds the letter in an editor, where the requester can change it and
+   * see it as each agency gets it, or as the template it starts from.
    */
   import { tick } from "svelte";
 
-  import { agencyValues, groupsOf, groupText, isProxied, sharedValues } from "../js/letter";
+  import { agencyValues, groupsOf, groupText, isProxied } from "../js/letter";
   import { letterEditor } from "../js/letterEditor";
 
   let { id, onletter } = $props();
@@ -17,10 +17,10 @@
   let letters = $state({});
   let noProxy = $state(false);
   let selected = $state(null);
-  /** The agency each group's letter is previewed for, by group id, or EVERY */
+  /** The agency each group's letter is shown to, by group id, or TEMPLATE */
   let previews = $state({});
 
-  const EVERY = "every";
+  const TEMPLATE = "template";
 
   /** Show the letters for this template language, the requester's text, and their choices. */
   export function update(next) {
@@ -39,12 +39,10 @@
   let previewed = $derived.by(() => {
     if (!current) return null;
     const choice = previews[current.group.id];
-    if (choice === EVERY && current.agencies.length > 1) return null;
+    if (choice === TEMPLATE) return null;
     return current.agencies.find((agency) => String(agency.id) === choice) ?? current.agencies[0];
   });
-  let values = $derived(
-    previewed ? agencyValues(previewed, noProxy) : current ? sharedValues(current.agencies, noProxy) : {},
-  );
+  let values = $derived(previewed ? agencyValues(previewed, noProxy) : {});
   let text = $derived(current ? groupText(language, current.group, letters) : null);
   let template = $derived(current ? groupText(language, current.group, {}) : null);
   let written = $derived(current ? current.group.id in letters : false);
@@ -113,20 +111,17 @@
       role={groups.length > 1 ? "tabpanel" : undefined}
       aria-labelledby={groups.length > 1 ? `${id}-tab-${current.group.id}` : undefined}
     >
-      <p class="letter-preview__agency">To {agencyNames(current.agencies)}</p>
-      <div class="letter-preview__for">
-        <label for="{id}-for">Preview for</label>
+      <div class="letter-preview__to">
+        <label for="{id}-to">To</label>
         <select
-          id="{id}-for"
-          value={previewed ? String(previewed.id) : EVERY}
+          id="{id}-to"
+          value={previewed ? String(previewed.id) : TEMPLATE}
           onchange={(event) => (previews[current.group.id] = event.currentTarget.value)}
         >
           {#each current.agencies as agency (agency.id)}
             <option value={String(agency.id)}>{agency.name}</option>
           {/each}
-          {#if current.agencies.length > 1}
-            <option value={EVERY}>Every {name} agency</option>
-          {/if}
+          <option value={TEMPLATE}>Any {name} agency (template)</option>
         </select>
       </div>
 

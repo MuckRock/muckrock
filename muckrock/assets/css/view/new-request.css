@@ -164,11 +164,7 @@
     .letter-preview__panel {
       padding: calc(var(--vr) / 2) 0 0;
     }
-    .letter-preview__agency {
-      margin: 0 0 calc(var(--vr) / 2);
-      font-size: var(--size-2);
-    }
-    .letter-preview__for {
+    .letter-preview__to {
       display: flex;
       align-items: center;
       gap: calc(var(--vr) / 2);
