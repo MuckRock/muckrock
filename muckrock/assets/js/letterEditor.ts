@@ -18,6 +18,8 @@ export interface LetterEditorParams {
   docs: string;
   descriptions: TagValues;
   label: string;
+  /** Read-only until the requester chooses to customize the letter */
+  editable: boolean;
   /** Called with the letter as written, or null once it's back to the template */
   onchange(text: string | null): void;
 }
@@ -83,13 +85,17 @@ export function letterEditor(node: HTMLElement, initial: LetterEditorParams) {
   textarea.addEventListener("input", () =>
     params.onchange(textarea.value === normalize(params.template) ? null : textarea.value),
   );
+  // Mounted once with its toolbar: a component mounted during an update is torn down by the next one
   const editor = mountMarkdownEditor(textarea, {
     profile: "plain",
     toolbar: ["bulletList", "orderedList", "undo", "redo"],
   });
 
   function show() {
+    node.classList.toggle("is-read-only", !params.editable);
+    editor.view.dom.setAttribute("aria-readonly", String(!params.editable));
     editor.view.setProps({
+      editable: () => params.editable,
       nodeViews: { template_tag: letterTagView(params.values, params.docs, params.descriptions) },
     });
   }
@@ -97,12 +103,16 @@ export function letterEditor(node: HTMLElement, initial: LetterEditorParams) {
 
   return {
     update(next: LetterEditorParams) {
+      const unlocked = next.editable && !params.editable;
       params = next;
       // Reloading would drop the undo history, so only a letter changed elsewhere is
       if (normalize(next.text) !== normalize(editor.getMarkdown())) {
         editor.setMarkdown(next.text);
       }
       show();
+      if (unlocked) {
+        editor.focus();
+      }
     },
     destroy() {
       editor.destroy();

@@ -106,10 +106,12 @@ describe("mountLetterPreview", () => {
     expect(element("panel").getAttribute("aria-labelledby")).toBe(tabs()[0].id);
   });
 
-  it("shows the state's letter in an editor, with its values filled in", async () => {
+  it("shows the state's letter read-only, with its values filled in", async () => {
     await mountPreview();
-    expect(editor().getAttribute("contenteditable")).toBe("true");
-    expect(document.querySelector(".letter-preview__editor .markdown-toolbar")).not.toBeNull();
+    expect(editor().getAttribute("contenteditable")).toBe("false");
+    expect(editor().getAttribute("aria-readonly")).toBe("true");
+    expect(element("editor").classList.contains("is-read-only")).toBe(true);
+    expect(element("customize").textContent.trim()).toBe("Customize letter");
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
     expect(options()).toEqual([
@@ -179,6 +181,7 @@ describe("mountLetterPreview", () => {
     expect(options().map(([name]) => name)).toEqual(["State Police", "Any Massachusetts agency (template)"]);
     click(tabs()[2]);
     expect(editor().textContent).toBe("Boston: Emails");
+    click(element("customize"));
     type("Hi Boston: { requested docs }");
     expect(lettersField()).toEqual({ 30: "Hi Boston: { requested docs }" });
   });
@@ -212,8 +215,22 @@ describe("mountLetterPreview", () => {
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails and texts");
   });
 
+  it("lets the requester edit a letter once they choose to customize it", async () => {
+    await mountPreview();
+    click(element("customize"));
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(element("editor").classList.contains("is-read-only")).toBe(false);
+    expect(element("customize")).toBeNull();
+    expect(document.activeElement).toBe(editor());
+    click(tabs()[1]);
+    expect(editor().getAttribute("contenteditable")).toBe("false");
+    click(tabs()[0]);
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+  });
+
   it("keeps the requester's changes to a letter in the form", async () => {
     await mountPreview();
+    click(element("customize"));
     const saved = vi.fn();
     document.querySelector("#id_letters").addEventListener("change", saved);
     type("Hello { agency name }:\n\n{ requested docs }");
@@ -226,10 +243,13 @@ describe("mountLetterPreview", () => {
   it("uses the template language again once the changes are undone", async () => {
     await mountPreview({ letters: JSON.stringify({ 20: "Mine: { requested docs }" }) });
     expect(editor().textContent).toBe("Mine: Emails");
+    expect(editor().getAttribute("contenteditable")).toBe("true");
+    expect(element("customize")).toBeNull();
     type(STANDARD.text);
     expect(lettersField()).toEqual({});
     expect(tabs()[0].textContent).not.toContain("edited");
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
+    expect(editor().getAttribute("contenteditable")).toBe("true");
   });
 
   it("asks for an agency before showing a letter", async () => {

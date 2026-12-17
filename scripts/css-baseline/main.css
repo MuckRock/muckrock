@@ -6204,6 +6204,20 @@ html {
   margin: 0;
 }
 
+.new-request .letter-preview__editor.is-read-only .markdown-toolbar {
+  display: none;
+}
+
+.new-request .letter-preview__actions {
+  margin: 0.59375rem 0 0;
+  justify-content: flex-end;
+  display: flex;
+}
+
+.new-request .letter-preview__customize {
+  margin: 0;
+}
+
 .new-request .letter-preview__editor .markdown-editor__content {
   max-height: 30em;
   padding: 1.1875rem;

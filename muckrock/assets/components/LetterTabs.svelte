@@ -2,8 +2,9 @@
   /**
    * A tab for each letter the chosen agencies get, named for its jurisdiction:
    * one per state, then one per locality with template language of its own.
-   * Each holds the letter in an editor, where the requester can change it and
-   * see it as each agency gets it, or as the template it starts from.
+   * Each holds the letter in an editor, read-only until the requester chooses
+   * to customize it, showing it as each agency gets it or as the template it
+   * starts from.
    */
   import { tick } from "svelte";
 
@@ -21,6 +22,8 @@
   let previews = $state({});
 
   const TEMPLATE = "template";
+  /** The groups whose letters the requester chose to customize, by group id */
+  let customizing = $state({});
 
   /** Show the letters for this template language, the requester's text, and their choices. */
   export function update(next) {
@@ -46,6 +49,8 @@
   let text = $derived(current ? groupText(language, current.group, letters) : null);
   let template = $derived(current ? groupText(language, current.group, {}) : null);
   let written = $derived(current ? current.group.id in letters : false);
+  // Stays editable once customized, so undoing back to the template doesn't lock it mid-edit
+  let editable = $derived(current ? written || !!customizing[current.group.id] : false);
   let proxied = $derived(current ? current.agencies.filter((agency) => isProxied(agency, noProxy)) : []);
 
   function agencyNames(agencies) {
@@ -138,10 +143,25 @@
               docs,
               descriptions,
               label: `${name} letter`,
-              onchange: (changed) => onletter(current.group.id, changed),
+              editable,
+              onchange: (changed) => {
+                onletter(current.group.id, changed);
+                customizing[current.group.id] = true;
+              },
             }}
           ></div>
         {/key}
+        {#if !editable}
+          <div class="letter-preview__actions">
+            <button
+              type="button"
+              class="letter-preview__customize"
+              onclick={() => (customizing[current.group.id] = true)}
+            >
+              Customize letter
+            </button>
+          </div>
+        {/if}
       {/if}
 
       {#if written}
