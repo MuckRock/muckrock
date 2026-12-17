@@ -100,11 +100,13 @@ describe("letters by group", () => {
     ]);
   });
 
-  it("names a locality's letter after its agency when it has only one", () => {
+  it("names a letter after its agency when it goes to one, and after their jurisdiction otherwise", () => {
     const [police] = language.agencies;
+    const [, massachusetts] = language.groups;
     expect(groupName(boston, [police])).toBe("Boston Police");
     expect(groupName(boston, [police, agency(4, "Boston Mayor", 30)])).toBe("Boston, MA");
-    expect(groupName(language.groups[1], [proxied])).toBe("Massachusetts");
+    expect(groupName(massachusetts, [proxied])).toBe("State Police");
+    expect(groupName(massachusetts, [proxied, agency(5, "Attorney General", 10)])).toBe("Massachusetts");
   });
 
   it("shares only the values every agency in a state gets", () => {

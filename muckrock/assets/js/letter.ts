@@ -130,9 +130,9 @@ export function groupsOf({ groups, agencies }: TemplateLanguage) {
     );
 }
 
-/** A locality's lone agency names its letter; otherwise the jurisdiction does. */
+/** A letter to one agency is named after it; a letter to several, after their jurisdiction. */
 export function groupName(group: LetterGroup, agencies: LetterAgency[]): string {
-  return group.local && agencies.length === 1 ? agencies[0].name : group.name;
+  return agencies.length === 1 ? agencies[0].name : group.name;
 }
 
 /** What each placeholder becomes for this agency. */

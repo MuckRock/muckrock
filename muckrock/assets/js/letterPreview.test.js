@@ -97,10 +97,10 @@ afterEach(() => {
 });
 
 describe("mountLetterPreview", () => {
-  it("shows a tab for each state's letter, in the order the agencies were chosen", async () => {
+  it("shows a tab for each letter, named as specifically as its agencies allow", async () => {
     await mountPreview();
     expect(tabs().map((tab) => [tab.textContent.trim(), tab.getAttribute("aria-selected")])).toEqual([
-      ["Federal", "true"],
+      ["FBI", "true"],
       ["Massachusetts", "false"],
     ]);
     expect(element("panel").getAttribute("aria-labelledby")).toBe(tabs()[0].id);
@@ -172,7 +172,7 @@ describe("mountLetterPreview", () => {
       agencies: [LANGUAGE.agencies[0], city, LANGUAGE.agencies[2]],
     };
     await mountPreview();
-    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Massachusetts", "Boston Police"]);
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["FBI", "State Police", "Boston Police"]);
     click(tabs()[1]);
     expect(element("agency").textContent).toBe("To State Police");
     click(tabs()[2]);
@@ -190,7 +190,7 @@ describe("mountLetterPreview", () => {
       agencies: [city, LANGUAGE.agencies[0]],
     };
     await mountPreview();
-    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["Federal", "Boston Police"]);
+    expect(tabs().map((tab) => tab.textContent.trim())).toEqual(["FBI", "Boston Police"]);
     expect(element("heading").textContent.trim()).toBe("Your 2 letters");
   });
 
