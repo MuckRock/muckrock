@@ -29,3 +29,6 @@ fi
 
 # No matter what environment we're in, ensure we run any Django migrations.
 python manage.py migrate --noinput
+
+# Start the review app's MCP companion once its database is migrated
+python -m muckrock.mcp_server.review_app create
