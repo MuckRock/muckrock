@@ -139,18 +139,16 @@ export function sharedValues(agencies: LetterAgency[], noProxy: boolean): TagVal
 const templateText = ({ templates }: TemplateLanguage, id: number | null) =>
   templates.find((template) => template.id === id)?.text ?? null;
 
-/** The state's letter: the requester's own, or the state's template; null without either. */
-export function stateText(language: TemplateLanguage, state: LetterState, letters: Letters): string | null {
-  return letters[state.id] ?? templateText(language, state.template);
-}
-
-/** The letter an agency gets, in parts, or null without a template. */
-export function agencyLetter(
+/**
+ * The state's letter: the requester's own, or the template language; null without either.
+ *
+ * Without a letter of the requester's, an agency with its own template gets that instead of the state's.
+ */
+export function stateText(
   language: TemplateLanguage,
-  agency: LetterAgency,
-  docs: string,
-  { letters = {}, noProxy = false }: { letters?: Letters; noProxy?: boolean } = {},
-): LetterPart[] | null {
-  const template = letters[agency.state] ?? templateText(language, agency.template);
-  return template == null ? null : fillLetter(template, docs, agencyValues(agency, noProxy));
+  state: LetterState,
+  letters: Letters,
+  agency: LetterAgency | null = null,
+): string | null {
+  return letters[state.id] ?? templateText(language, agency ? agency.template : state.template);
 }

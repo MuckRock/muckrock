@@ -3,7 +3,7 @@ import type { NodeViewConstructor } from "prosemirror-view";
 import { mountMarkdownEditor } from "./markdownEditor/editor";
 import { parseMarkdown, serializeMarkdown } from "./markdownEditor/markdown";
 import { tagText } from "./markdownEditor/templateTags";
-import type { TagValues } from "./letter";
+import { fillLetter, type LetterPart, type TagValues } from "./letter";
 
 const REQUESTED_DOCS = "requested docs";
 const EMPTY_DOCS = "The documents you describe above go here.";
@@ -32,6 +32,17 @@ function normalize(text: string): string {
   return normalized.get(text)!;
 }
 
+/** Draws a run of the request text, with the placeholders the server fills in it. */
+function docsPart(part: LetterPart): Node {
+  if (part.kind === "docs" || part.kind === "text") {
+    return document.createTextNode(part.text);
+  }
+  const span = document.createElement("span");
+  span.className = part.kind === "value" ? "letter-preview__value" : "template-tag";
+  span.textContent = part.text;
+  return span;
+}
+
 /** Draws placeholders as their values, and `{ requested docs }` as the request. */
 export function letterTagView(values: TagValues, docs: string, descriptions: TagValues): NodeViewConstructor {
   return (node) => {
@@ -40,8 +51,12 @@ export function letterTagView(values: TagValues, docs: string, descriptions: Tag
     dom.dataset.tag = name;
     if (name === REQUESTED_DOCS) {
       dom.className = docs ? "letter-preview__docs" : "letter-preview__docs is-empty";
-      dom.textContent = docs || EMPTY_DOCS;
       dom.title = descriptions[name] ?? "";
+      if (docs) {
+        dom.append(...fillLetter(tagText(REQUESTED_DOCS), docs, values).map(docsPart));
+      } else {
+        dom.textContent = EMPTY_DOCS;
+      }
     } else if (values[name] != null) {
       dom.className = "letter-preview__value";
       dom.textContent = values[name];

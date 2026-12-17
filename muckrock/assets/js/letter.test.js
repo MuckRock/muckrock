@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agencyLetter, fillLetter, sharedValues, statesOf, stateText } from "./letter";
+import { fillLetter, sharedValues, statesOf, stateText } from "./letter";
 
 const VALUES = {
   "law name": "Massachusetts Public Records Law",
@@ -89,7 +89,6 @@ describe("letters by state", () => {
     ],
     agencies: [agency(1, "Boston Police", 10, { template: 2 }), agency(2, "FBI", 20), proxied],
   };
-  const join = (parts) => parts.map(({ text }) => text).join("");
 
   it("groups the chosen agencies by state, in the order they were chosen", () => {
     expect(statesOf(language).map(({ state, agencies }) => [state.name, agencies.map(({ id }) => id)])).toEqual([
@@ -112,13 +111,12 @@ describe("letters by state", () => {
     expect(stateText(language, { ...massachusetts, template: null }, {})).toBeNull();
   });
 
-  it("writes each agency's letter from its own template or its state's letter", () => {
-    const [boston] = language.agencies;
-    expect(join(agencyLetter(language, boston, "Emails"))).toBe("Boston: Emails");
-    expect(join(agencyLetter(language, boston, "Emails", { letters: { 10: "Hi { agency name }: { requested docs }" } }))).toBe(
-      "Hi Boston Police: Emails",
-    );
-    expect(join(agencyLetter(language, proxied, "Emails", { noProxy: true }))).toBe("Dear State Police:\n\nEmails\n\nThanks");
-    expect(agencyLetter(language, { ...boston, template: null }, "Emails")).toBeNull();
+  it("starts an agency's letter from its own template, unless the requester wrote the state's letter", () => {
+    const [, massachusetts] = language.states;
+    const [boston, , police] = language.agencies;
+    expect(stateText(language, massachusetts, {}, boston)).toBe(CITY.text);
+    expect(stateText(language, massachusetts, {}, police)).toBe(STATE.text);
+    expect(stateText(language, massachusetts, { 10: "Mine" }, boston)).toBe("Mine");
+    expect(stateText(language, massachusetts, {}, { ...boston, template: null })).toBeNull();
   });
 });

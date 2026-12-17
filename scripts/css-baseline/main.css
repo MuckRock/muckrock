@@ -6186,6 +6186,24 @@ html {
   font-size: 0.8125rem;
 }
 
+.new-request .letter-preview__for {
+  align-items: center;
+  gap: 0.59375rem;
+  margin: 0 0 0.59375rem;
+  font-size: 0.8125rem;
+  display: flex;
+}
+
+.new-request .letter-preview__for label {
+  margin: 0;
+  font-weight: bold;
+}
+
+.new-request .letter-preview__for select {
+  width: auto;
+  margin: 0;
+}
+
 .new-request .letter-preview__editor .markdown-editor {
   background: #f7f8fa;
   margin: 0;
@@ -6199,31 +6217,6 @@ html {
 
 .new-request .letter-preview__editor .markdown-editor__content [contenteditable=false] {
   cursor: default;
-}
-
-.new-request .letter-preview__agency-letters {
-  margin: 0.59375rem 0 0;
-  font-size: 0.8125rem;
-}
-
-.new-request .letter-preview__agency-letters summary {
-  cursor: pointer;
-  display: list-item;
-}
-
-.new-request .letter-preview__agency-name {
-  margin: 0.59375rem 0 0.296875rem;
-  font-size: 0.8125rem;
-}
-
-.new-request .letter-preview__letter {
-  max-height: 30em;
-  padding: 1.1875rem;
-  border: 1px solid #d5dae0;
-  border-radius: 4px;
-  background: #f7f8fa;
-  white-space: pre-wrap;
-  overflow-y: auto;
 }
 
 .new-request .letter-preview__docs {

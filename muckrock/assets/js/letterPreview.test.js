@@ -68,6 +68,16 @@ function type(text) {
   flushSync();
 }
 
+const options = () =>
+  [...document.querySelectorAll(".letter-preview__for option")].map((option) => [option.textContent, option.selected]);
+
+function previewFor(value) {
+  const select = document.querySelector(".letter-preview__for select");
+  select.value = value;
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+  flushSync();
+}
+
 function click(target) {
   target.click();
   flushSync();
@@ -103,33 +113,71 @@ describe("mountLetterPreview", () => {
     expect(document.querySelector(".letter-preview__editor .markdown-toolbar")).not.toBeNull();
     expect(editor().textContent).toBe("Dear FBI:EmailsThanks, Jo");
     expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails");
-    expect(element("agency-letters")).toBeNull();
+    expect(options()).toEqual([["FBI", true]]);
+  });
+
+  it("previews the state's letter for the agency chosen", async () => {
+    await mountPreview();
+    click(tabs()[1]);
+    expect(element("agency").textContent).toBe("To Boston Police and State Police");
+    expect(options()).toEqual([
+      ["Boston Police", true],
+      ["State Police", false],
+      ["Every Massachusetts agency", false],
+    ]);
+    expect(editor().textContent).toBe("Under the Public Records Law:EmailsThanks, Jo");
+    previewFor("9");
+    expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
+    expect(element("panel").textContent).toContain("Only state residents can file with State Police");
+    click(tabs()[0]);
+    click(tabs()[1]);
+    expect(options()[1]).toEqual(["State Police", true]);
   });
 
   it("leaves what differs between a state's agencies to be filled in for each", async () => {
     await mountPreview();
     click(tabs()[1]);
-    expect(element("agency").textContent).toBe("To Boston Police and State Police");
+    previewFor("every");
     const tags = [...editor().querySelectorAll(".template-tag")].map((tag) => tag.textContent);
     expect(tags).toEqual(["{ closing }"]);
     expect(editor().textContent).toContain("Under the Public Records Law:");
-    const letters = [...element("agency-letters").querySelectorAll(".letter-preview__letter")];
-    expect(letters.map((letter) => letter.textContent)).toEqual([
-      "Under the Public Records Law:\n\nEmails\n\nThanks, Jo",
-      "Under the Public Records Law:\n\nEmails\n\nFiled by a filer",
-    ]);
-    expect(element("panel").textContent).toContain("Only state residents can file with State Police");
   });
 
   it("fills in what the agencies share once no proxy files any of them", async () => {
     await mountPreview();
     click(tabs()[1]);
+    previewFor("every");
     const noProxy = document.querySelector("#id_no_proxy");
     noProxy.checked = true;
     noProxy.dispatchEvent(new Event("change"));
     flushSync();
     expect(editor().textContent).toContain("Thanks, Jo");
     expect(element("panel").textContent).not.toContain("Only state residents");
+  });
+
+  it("fills the placeholders the requester typed, as the agency gets them", async () => {
+    const textarea = await mountPreview();
+    textarea.value = "Emails to { agency name } under { law name }";
+    textarea.dispatchEvent(new Event("input"));
+    flushSync();
+    expect(editor().querySelector(".letter-preview__docs").textContent).toBe("Emails to FBI under { law name }");
+  });
+
+  it("previews an agency with its own template language in it", async () => {
+    language = {
+      ...LANGUAGE,
+      templates: [...LANGUAGE.templates, { id: 3, jurisdiction: "Boston", text: "Boston: { requested docs }" }],
+      agencies: [LANGUAGE.agencies[0], { ...LANGUAGE.agencies[1], template: 3 }, LANGUAGE.agencies[2]],
+    };
+    await mountPreview();
+    click(tabs()[1]);
+    expect(editor().textContent).toBe("Boston: Emails");
+    expect(element("panel").textContent).toContain("Boston Police has its own template language.");
+    previewFor("9");
+    expect(editor().textContent).toBe("Under the Public Records Law:EmailsFiled by a filer");
+    expect(element("panel").textContent.replace(/\s+/g, " ")).toContain(
+      "Boston Police has its own template language. Choose it to preview that letter.",
+    );
   });
 
   it("moves between tabs with the arrow keys", async () => {

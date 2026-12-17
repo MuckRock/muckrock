@@ -168,6 +168,21 @@
       margin: 0 0 calc(var(--vr) / 2);
       font-size: var(--size-2);
     }
+    .letter-preview__for {
+      display: flex;
+      align-items: center;
+      gap: calc(var(--vr) / 2);
+      margin: 0 0 calc(var(--vr) / 2);
+      font-size: var(--size-2);
+      label {
+        margin: 0;
+        font-weight: bold;
+      }
+      select {
+        width: auto;
+        margin: 0;
+      }
+    }
     .letter-preview__editor .markdown-editor {
       margin: 0;
       background: var(--color-white);
@@ -179,28 +194,6 @@
       [contenteditable="false"] {
         cursor: default;
       }
-    }
-    .letter-preview__agency-letters {
-      margin: calc(var(--vr) / 2) 0 0;
-      font-size: var(--size-2);
-      /* Normalize makes summary a block, which drops its disclosure triangle */
-      summary {
-        display: list-item;
-        cursor: pointer;
-      }
-    }
-    .letter-preview__agency-name {
-      margin: calc(var(--vr) / 2) 0 calc(var(--vr) / 4);
-      font-size: var(--size-2);
-    }
-    .letter-preview__letter {
-      max-height: 30em;
-      overflow-y: auto;
-      padding: var(--vr);
-      border: var(--border-width) solid var(--color-grey-7);
-      border-radius: var(--border-radius);
-      background: var(--color-white);
-      white-space: pre-wrap;
     }
     .letter-preview__docs {
       background: var(--color-yellow-lighten-40);
