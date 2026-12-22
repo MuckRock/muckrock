@@ -194,7 +194,7 @@ class ReviewAgencyDetailView(DetailView):
                 communication__foia__in=foias, resolved=False
             ).values_list("pk", flat=True)
         )
-        tasks, skipped, repair = ReviewAgencyTask.repair_channels(
+        tasks, skipped, rerouted, repair = ReviewAgencyTask.repair_channels(
             agency=self.object,
             user=request.user,
             new_email=form.cleaned_data["new_email"],
@@ -204,6 +204,7 @@ class ReviewAgencyDetailView(DetailView):
             resolve=form.cleaned_data["resolve"],
             reply=form.cleaned_data["reply"],
             portal=form.cleaned_data.get("portal"),
+            refile_in_portal=form.cleaned_data["refile_in_portal"],
         )
         messages.success(
             request,
@@ -215,6 +216,7 @@ class ReviewAgencyDetailView(DetailView):
                 tasks,
                 recorded=repair is not None,
                 skipped=skipped,
+                rerouted=rerouted,
                 existing_portal_tasks=existing_portal_tasks,
                 reused_portal_users=(
                     portal.agencies.exclude(pk=self.object.pk).count()
@@ -247,6 +249,7 @@ def _repair_message(
     *,
     recorded=True,
     skipped=(),
+    rerouted=(),
     existing_portal_tasks=(),
     reused_portal_users=None,
 ):
@@ -285,6 +288,14 @@ def _repair_message(
             if reused_portal_users is not None:
                 parts.append(_reused_portal_note(portal, reused_portal_users))
             parts.append(_portal_summary(foias, existing_portal_tasks))
+            if rerouted:
+                parts.append(
+                    "%s already in the portal %s not filed again."
+                    % (
+                        _plural(len(rerouted), "request"),
+                        "was" if len(rerouted) == 1 else "were",
+                    )
+                )
     else:
         parts.append("No contact change.")
 
