@@ -87,6 +87,12 @@ class ReviewAgencyDetailView(DetailView):
                 error and error.datetime,
             )
         context["faxes"] = [link for link in agency_phones if link.phone.type == "fax"]
+        context["primary_faxes"] = [
+            link for link in context["faxes"] if link.request_type == "primary"
+        ]
+        context["primary_fax_works"] = any(
+            link.phone.status == "good" for link in context["primary_faxes"]
+        )
         context["phones"] = [
             link for link in agency_phones if link.phone.type == "phone"
         ]
@@ -131,22 +137,22 @@ class ReviewAgencyDetailView(DetailView):
         form = ContactChangeForm(request.POST)
         if not form.is_valid():
             return self._invalid(request, form, "contact_form")
-        old_emails = sorted(
-            link.email.email
-            for link in self.object.agencyemail_set.filter(
-                request_type="primary", email_type="to"
-            ).select_related("email")
-        )
         repair = ReviewAgencyTask.change_contact(
             self.object,
             request.user,
             new_email=form.cleaned_data["new_email"],
+            new_fax=form.cleaned_data["new_fax"],
             snail=form.cleaned_data["snail_mail"],
         )
-        messages.success(
-            request,
-            _contact_message(self.object, form.cleaned_data, old_emails, repair),
+        # One message, so a broken fax reads as saved-with-a-caveat rather
+        # than as a second message that seems to refuse the change
+        fax_broken = (
+            repair is not None
+            and repair.new_fax is not None
+            and repair.new_fax.status == "error"
         )
+        add_message = messages.warning if fax_broken else messages.success
+        add_message(request, _contact_message(self.object, repair))
         # Back here rather than to the queue: resending the requests on the
         # old address is usually the next step
         return redirect(reverse("review-agency-detail", kwargs={"pk": self.object.pk}))
@@ -306,18 +312,42 @@ def _repair_message(
     return "%s: %s" % (agency.name, " ".join(parts))
 
 
-def _contact_message(agency, data, old_emails, repair):
+def _contact_message(agency, repair):
     """What a contact change did, and that it left the requests alone"""
     if repair is None:
         return "%s: Nothing changed. That is already the agency's contact." % (
             agency.name
         )
-    new = data["new_email"].email if data["new_email"] else "snail mail"
-    was = ", ".join(old_emails) if old_emails else "no primary email"
-    return (
-        "%s: Primary contact is now %s (was %s). No requests were moved or "
-        "resent; resend them below." % (agency.name, new, was)
+    before = repair.before
+    if repair.snail_mail:
+        changes = ["Requests now go by snail mail"]
+    else:
+        changes = []
+        if repair.new_email is not None:
+            changes.append(
+                "Primary email is now %s (was %s)"
+                % (repair.new_email.email, _or_none(before["primary_emails"]))
+            )
+        if repair.new_fax is not None:
+            change = "Primary fax is now %s (was %s)" % (
+                repair.new_fax.number.as_national,
+                _or_none(before["primary_faxes"]),
+            )
+            if repair.new_fax.status == "error":
+                change += (
+                    ", but it is flagged as broken, so requests will not be "
+                    "faxed to it until its error is cleared in the admin"
+                )
+            changes.append(change)
+    return "%s: Saved. %s. No requests were moved or resent; resend them below." % (
+        agency.name,
+        ". ".join(changes),
     )
+
+
+def _or_none(values):
+    """A list of addresses for a message"""
+    return ", ".join(values) if values else "none"
 
 
 def _skipped_note(skipped):
