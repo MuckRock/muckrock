@@ -148,6 +148,15 @@ class PrepareSnailMailTests(TestCase):
         assert task.error_msg == "address_zip is invalid"
         assert MailCommunication.objects.get(communication=self.comm).lob_id == ""
 
+    @patch.object(LettersApi, "create", autospec=True)
+    def test_files_a_page_task_instead_of_mailing_a_truncated_letter(self, create):
+        self.comm.communication = "\n".join(f"Line {i}" for i in range(1200))
+        self.comm.save()
+        send(self.comm.pk, {}, None)
+
+        create.assert_not_called()
+        assert SnailMailTask.objects.get(communication=self.comm).reason == "page"
+
     def assert_retries_after(self, error):
         with patch.object(
             LettersApi, "create", autospec=True, side_effect=error
