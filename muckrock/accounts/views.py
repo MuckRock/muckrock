@@ -254,10 +254,11 @@ class ProfileView(BuyRequestsMixin, FormView):
                 "sidebar_admin_url": reverse(
                     "admin:auth_user_change", args=(self.user.pk,)
                 ),
-                "api_token": Token.objects.get_or_create(user=self.user)[0],
                 "contact_form": ContactForm,
             }
         )
+        if self.request.user == self.user and self.user.is_staff:
+            context_data["api_token"] = Token.objects.get_or_create(user=self.user)[0]
         return context_data
 
     def get_form_kwargs(self):
