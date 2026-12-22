@@ -198,7 +198,7 @@ class FoiaMachineRequestDetailView(DetailView):
         foi = self.get_object()
         if self.request.user != foi.user and not self.request.user.is_staff:
             sharing_code = self.request.GET.get("sharing")
-            if sharing_code != foi.sharing_code:
+            if not foi.sharing_code or sharing_code != foi.sharing_code:
                 raise Http404()
         return super().dispatch(*args, **kwargs)
 
