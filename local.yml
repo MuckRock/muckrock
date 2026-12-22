@@ -34,6 +34,20 @@ services:
           - internal.dev.muckrock.com
           - internal.dev.foiamachine.org
 
+  muckrock_mcp:
+    <<: *django
+    image: muckrock_local_mcp
+    ports:
+      - "8001:8001"
+    environment:
+      - DJANGO_SETTINGS_MODULE=muckrock.settings.local
+    command: uvicorn muckrock.asgi_mcp:application --host 0.0.0.0 --port 8001 --reload
+    networks:
+      default:
+        aliases: []
+      squarelet_default:
+        aliases: []
+
   muckrock_postgres:
     build:
       context: .
