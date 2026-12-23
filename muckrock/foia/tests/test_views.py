@@ -393,6 +393,20 @@ class TestRequestDetailView(TestCase):
         response_task.refresh_from_db()
         assert response_task.resolved
 
+    def test_date_estimate_moves_followup_date(self):
+        """Setting an estimated completion date postpones the follow up to it"""
+        self.foia.status = "processed"
+        self.foia.date_followup = date.today()
+        self.foia.save()
+        FOIACommunicationFactory(
+            foia=self.foia, datetime=timezone.now() - timedelta(30)
+        )
+        estimate = date.today() + timedelta(60)
+        data = {"action": "date_estimate", "date_estimate": estimate}
+        http_post_response(self.url, self.view, data, self.foia.user, **self.kwargs)
+        self.foia.refresh_from_db()
+        assert self.foia.date_followup == estimate
+
 
 class TestFollowingRequestList(TestCase):
     """Test to make sure following request list shows correct requests"""

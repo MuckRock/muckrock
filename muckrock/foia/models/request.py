@@ -1155,20 +1155,15 @@ class FOIARequest(models.Model):
 
     def _update_followup_date(self):
         """Update the follow up date"""
-        try:
-            new_date = self.communications.last().datetime.date() + timedelta(
-                self._followup_days()
-            )
-            if self.date_due and self.date_due > new_date:
-                new_date = self.date_due
+        last_comm = self.communications.last()
+        if last_comm is None:
+            return
+        new_date = last_comm.datetime.date() + timedelta(self._followup_days())
+        if self.date_due and self.date_due > new_date:
+            new_date = self.date_due
 
-            if not self.date_followup or self.date_followup < new_date:
-                self.date_followup = new_date
-
-        except IndexError:
-            # This request has no communications at the moment, cannot asign a
-            # follow up date
-            pass
+        if not self.date_followup or self.date_followup < new_date:
+            self.date_followup = new_date
 
     def _followup_days(self):
         """How many days do we wait until we follow up?"""
@@ -1182,8 +1177,10 @@ class FOIARequest(models.Model):
             if jurisdiction_days is not None:
                 return jurisdiction_days
         if self.date_estimate and date.today() < self.date_estimate:
-            # return the days until the estimated date
-            date_difference = self.date_estimate - date.today()
+            # counted from the last communication, which the caller adds them to
+            last_comm = self.communications.last()
+            start = last_comm.datetime.date() if last_comm else date.today()
+            date_difference = self.date_estimate - start
             return date_difference.days
         if self.portal is not None:
             # if it is using a portal, give them extra time

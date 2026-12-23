@@ -175,7 +175,7 @@ class TestFOIARequestUnit(RunCommitHooksMixin, TestCase):
         foia.followup()
         self.run_commit_hooks()
         assert "I am still" in mail.outbox[-1].body
-        assert foia._followup_days() == num_days
+        assert foia.date_followup == foia.date_estimate
 
         foia.date_estimate = date.today()
         foia.followup()
@@ -190,6 +190,12 @@ class TestFOIARequestUnit(RunCommitHooksMixin, TestCase):
         num_days = 365
         foia = FOIARequestFactory(date_estimate=date.today() + timedelta(num_days))
         assert foia._followup_days() == num_days
+
+    def test_update_dates_without_communications(self):
+        """A request with no communications gets no follow up date"""
+        foia = FOIARequestFactory(status="processed")
+        foia.update_dates()
+        assert foia.date_followup is None
 
     def test_manager_get_done(self):
         """Test the FOIA Manager's get_done method"""

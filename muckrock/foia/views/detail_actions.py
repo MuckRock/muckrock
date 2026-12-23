@@ -367,6 +367,7 @@ def date_estimate(request, foia):
     if foia.has_perm(request.user, "change"):
         if form.is_valid():
             form.save()
+            foia.update_dates()
             messages.success(
                 request, "Successfully changed the estimated completion date."
             )
