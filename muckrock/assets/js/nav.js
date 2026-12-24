@@ -81,7 +81,8 @@ function toggleDropdown(e){
   if (menuIsVisible && dropdown.length > 0) {
     otherSections.toggleClass('hidden');
     toggleNav(dropdown, section);
-    var offsetTop = 42 * 2; // The dropdown is always beneath two 42px tall menus
+    // The dropdown is always beneath two 42px tall menus, and the site banner when it's showing
+    var offsetTop = 42 * 2 + ($('#site-banner:visible').outerHeight() || 0);
     setMaxHeight(dropdown, window.innerHeight - offsetTop);
     $(dropdown).css('overflow-y', 'scroll');
     e.preventDefault();
