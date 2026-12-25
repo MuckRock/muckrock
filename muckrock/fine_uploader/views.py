@@ -30,6 +30,7 @@ from muckrock.foia.models import (
     OutboundComposerAttachment,
     OutboundRequestAttachment,
 )
+from muckrock.foia.models.attachment import attachment_path
 from muckrock.foia.utils import file_name_trim
 
 
@@ -55,8 +56,15 @@ def _success(request, model, attachment_model, fk_name):
     if not foia.has_perm(request.user, "upload_attachment"):
         return HttpResponseForbidden()
 
+    attachment = attachment_model(
+        user=request.user, date_time_stamp=timezone.now(), **{fk_name: foia}
+    )
+
     key = request.POST.get("key")
     if not key or len(key) > 255:
+        return HttpResponseBadRequest()
+    # the file must be in this user's upload folder for this request
+    if os.path.dirname(key) != os.path.dirname(attachment_path(attachment, "")):
         return HttpResponseBadRequest()
 
     if request.POST.get("chunked") == "true":
@@ -67,9 +75,6 @@ def _success(request, model, attachment_model, fk_name):
         # Merge all the chunks into the final file
         _complete_chunked_upload(key, upload_id, chunks)
 
-    attachment = attachment_model(
-        user=request.user, date_time_stamp=timezone.now(), **{fk_name: foia}
-    )
     attachment.ffile.name = key
     attachment.save()
 
@@ -92,6 +97,8 @@ def success_composer(request):
 @login_required
 def success_comm(request):
     """File has been succesfully uploaded directly to a communication"""
+    if not request.user.is_staff:
+        return HttpResponseForbidden()
     try:
         comm = FOIACommunication.objects.get(pk=request.POST.get("id"))
     except FOIACommunication.DoesNotExist:
@@ -324,6 +331,8 @@ def preupload_composer(request):
 @login_required
 def preupload_comm(request):
     """Generate upload info for a communication"""
+    if not request.user.is_staff:
+        return HttpResponseForbidden()
     return _preupload(request, FOIAFile)
 
 
