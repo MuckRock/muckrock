@@ -12,7 +12,11 @@ import json
 # MuckRock
 from muckrock.core.factories import UserFactory
 from muckrock.fine_uploader import views
-from muckrock.foia.factories import FOIARequestFactory, OutboundRequestAttachmentFactory
+from muckrock.foia.factories import (
+    FOIACommunicationFactory,
+    FOIARequestFactory,
+    OutboundRequestAttachmentFactory,
+)
 from muckrock.foia.models import OutboundRequestAttachment
 
 
@@ -22,17 +26,51 @@ class TestFineUploaderSuccessView(TestCase):
     def test_success_success(self):
         """Test a successful post to the success view"""
         foia = FOIARequestFactory()
-        request_factory = RequestFactory()
-        request = request_factory.post(
-            reverse("fine-uploader-success-request"), {"id": foia.pk, "key": "file_key"}
+        key = f"outbound_request_attachments/{foia.user.username}/{foia.pk}/file.pdf"
+        request = RequestFactory().post(
+            reverse("fine-uploader-success-request"), {"id": foia.pk, "key": key}
         )
         request.user = foia.user
         response = views.success_request(request)
         assert response.status_code == 200
         attachment = OutboundRequestAttachment.objects.get(foia=foia)
-        assert attachment.ffile.name == "file_key"
+        assert attachment.ffile.name == key
         assert attachment.user == foia.user
         assert not attachment.sent
+
+    def test_success_other_path(self):
+        """Files outside the user's folder for this request are refused"""
+        foia = FOIARequestFactory()
+        folder = f"outbound_request_attachments/{foia.user.username}/{foia.pk}"
+        for key in ["foia_files/2026/01/01/file.pdf", f"{folder}/../file.pdf"]:
+            request = RequestFactory().post(
+                reverse("fine-uploader-success-request"), {"id": foia.pk, "key": key}
+            )
+            request.user = foia.user
+            response = views.success_request(request)
+            assert response.status_code == 400
+        assert not OutboundRequestAttachment.objects.filter(foia=foia).exists()
+
+    def test_success_comm_requires_staff(self):
+        """Only staff may attach files directly to a communication"""
+        comm = FOIACommunicationFactory()
+        request = RequestFactory().post(
+            reverse("fine-uploader-success-comm"),
+            {"id": comm.pk, "key": "foia_files/2026/01/01/file.pdf"},
+        )
+        request.user = comm.foia.user
+        response = views.success_comm(request)
+        assert response.status_code == 403
+        assert not comm.files.exists()
+
+    def test_preupload_comm_requires_staff(self):
+        """Only staff may start an upload directly to a communication"""
+        request = RequestFactory().post(
+            reverse("fine-uploader-preupload-comm"), {"name": "file.pdf"}
+        )
+        request.user = UserFactory()
+        response = views.preupload_comm(request)
+        assert response.status_code == 403
 
     def test_success_bad_comm(self):
         """Test a post to the success view with a non-existent foia"""
