@@ -916,7 +916,7 @@ def snail_mail_pdf(request, pk):
     snail = get_object_or_404(SnailMailTask.objects.preload_pdf(), pk=pk)
 
     # generate the pdf and merge all pdf attachments
-    pdf = SnailMailPDF(snail.communication, snail.category, snail.switch, snail.amount)
+    pdf = SnailMailPDF.for_task(snail)
     prepared_pdf, _page_count, _files, _mail = pdf.prepare()
 
     if prepared_pdf is None:

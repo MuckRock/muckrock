@@ -24,7 +24,7 @@ from lob_python.model.metadata_model import MetadataModel
 
 # MuckRock
 from muckrock.communication.models import Check, MailCommunication
-from muckrock.task.pdf import LobPDF
+from muckrock.task.pdf import LobPDF, MailmanPDF
 
 TIMEOUT = (10, 120)
 
@@ -44,25 +44,25 @@ def skip_reason(comm, address, amount, force):
     return None
 
 
-def prepare_mail(comm, address, switch, amount, num_msgs, *, retrying):
-    """The MailCommunication to send through Lob, or the reason to mail it by hand
-
-    Returns (mail, None) or (None, reason). A retry reuses the first attempt's
-    PDF: Lob may already have that attempt, and a retry under the same
-    idempotency key must send the same file.
-    """
-    if retrying:
+def prepare_mail(comm, address, switch, amount, num_msgs, *, retry_provider, mode):
+    """Return the saved mail, a manual task reason and whether to use MailmanAPI."""
+    if retry_provider:
+        # The provider may have accepted the first PDF before the timeout.
         mail = MailCommunication.objects.filter(communication=comm).first()
         if mail and mail.pdf:
-            return mail, None
+            return mail, None, retry_provider == "mailmanapi"
+        if retry_provider == "mailmanapi":
+            return None, "pdf", False
+        mode = None
 
-    pdf = LobPDF(comm, comm.category, switch, amount=amount)
-    prepared_pdf, total_page_count, _files, mail = pdf.prepare(address, num_msgs)
+    pdf_class = MailmanPDF if mode else LobPDF
+    pdf = pdf_class(comm, comm.category, switch, amount=amount)
+    prepared_pdf, pages, files, mail = pdf.prepare(address, num_msgs)
+    if pages and pages > pdf_class.page_limit:
+        return None, "page", False
     if prepared_pdf is None:
-        return None, "pdf"
-    if total_page_count > 12:
-        return None, "page"
-    return mail, None
+        return None, "attm" if mode and files else "pdf", False
+    return mail, None, mode == "all" or pages > LobPDF.page_limit
 
 
 def error_message(exc):
@@ -73,7 +73,7 @@ def error_message(exc):
         return str(exc.reason)
 
 
-def _from_address(comm):
+def from_address(comm):
     """MuckRock's return address, as Lob's address fields"""
     return {
         "name": settings.ADDRESS_NAME,
@@ -90,7 +90,7 @@ def create_letter(comm, mail, certified, idempotency_key):
     letter = LetterEditable(
         description="Letter for communication {}".format(comm.pk),
         to=AddressEditable(**comm.foia.address.lob_format(comm.foia.agency)),
-        _from=AddressEditable(**_from_address(comm)),
+        _from=AddressEditable(**from_address(comm)),
         file=mail.pdf.url,
         use_type=LtrUseType("operational"),
         color=False,
@@ -117,7 +117,7 @@ def create_check(comm, mail, check_address, amount, idempotency_key):
     check_editable = CheckEditable(
         description="Check for communication {}".format(comm.pk),
         to=AddressDomestic(**check_address.lob_format(comm.foia.agency)),
-        _from=AddressDomestic(**_from_address(comm)),
+        _from=AddressDomestic(**from_address(comm)),
         bank_account=settings.LOB_BANK_ACCOUNT_ID,
         amount=amount,
         memo=memo,

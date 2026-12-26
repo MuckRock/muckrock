@@ -116,6 +116,7 @@ class PrepareSnailMailTests(TestCase):
         assert sent(create)["extra_service"] == "certified"
 
     @patch.object(ChecksApi, "create", autospec=True)
+    @override_settings(MAILMANAPI_KEY="test", MAILMANAPI_MODE="all")
     def test_sends_a_check_with_the_stored_pdf_attached(self, create):
         comm = self.payment_comm()
         self.foia.add_tracking_id("ABC-123")

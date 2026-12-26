@@ -572,6 +572,10 @@ LOB_SECRET_KEY = os.environ.get("LOB_SECRET_KEY")
 LOB_WEBHOOK_KEY = os.environ.get("LOB_WEBHOOK_KEY", "secret")
 LOB_BANK_ACCOUNT_ID = os.environ.get("LOB_BANK_ACCOUNT_ID")
 
+MAILMANAPI_KEY = os.environ.get("MAILMANAPI_KEY", "")
+MAILMANAPI_MODE = os.environ.get("MAILMANAPI_MODE", "overflow")
+MAILMANAPI_WEBHOOK_SECRET = os.environ.get("MAILMANAPI_WEBHOOK_SECRET", "")
+
 SLACK_WEBHOOK_URL = os.environ.get("SLACK_WEBHOOK_URL", "")
 
 url = urllib.parse.urlparse(

@@ -106,9 +106,7 @@ def snail_mail_bulk_pdf_task(pdf_name, get, **kwargs):
     blank = BytesIO(bytes(blank_pdf.output()))
     for snail in snails.iterator():
         # generate the pdf and merge all pdf attachments
-        pdf = SnailMailPDF(
-            snail.communication, snail.category, snail.switch, snail.amount
-        )
+        pdf = SnailMailPDF.for_task(snail)
         prepared_pdf, page_count, files, _mail = pdf.prepare()
         cover_info.append((snail, page_count, files))
 

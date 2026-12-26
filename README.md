@@ -64,6 +64,28 @@ You will now be able to access dev.muckrock.com/admin/.
 
 Note: If dev.muckrock.com/admin (without a trailing /) does not work and throws an error stating that the Site is missing, you will need to add `dev.muckrock.com` and `dev.foiamachine.org` as sites in the admin panel.
 
+## Optional letter delivery
+
+Lob remains the default. Set these variables alongside `LOB_SECRET_KEY` in
+`.envs/.local/.django` and restart the worker. The existing `AUTO_LOB` and
+`AUTO_LOB_APPEAL` switches still control automatic sending.
+
+- `MAILMANAPI_KEY` enables [MailmanAPI](https://mailmanapi.com/developers).
+  Use a test key locally. Live keys require a funded balance and automatic sending enabled.
+- `MAILMANAPI_MODE` defaults to `overflow` (13–94 pages including attachments).
+  Set `all` for eligible letters of 1–94 pages. Both modes send the PDF and
+  both addresses to MailmanAPI for duplex First-Class, Certified, or Certified
+  with electronic return receipt. Payments, Registered Mail and the staff
+  **Send via Lob** button stay with Lob.
+- For tracking, register `/foi/mailmanapi/` for mail events and set
+  `MAILMANAPI_WEBHOOK_SECRET` to the signing secret. The mail record in admin
+  shows the piece ID, tracking number when available and events. Retrieve a
+  signed PDF with `GET /v1/mail/{id}/receipt` after `mail.receipt_ready`.
+
+Warnings, quotes over $30, refusals and incomplete PDFs go to the manual queue.
+Check the provider before mailing an unconfirmed send. A held draft should
+not also be approved if the letter is sent manually.
+
 ## Docker info
 
 The development environment is managed via [docker][docker] and [docker compose][docker compose]. Please read up on them if you are unfamiliar with them. The docker compose file is `local.yml`. If you would like to run `docker compose` commands directly, please run `export COMPOSE_FILE=local.yml` so you don't need to specify it in every command.

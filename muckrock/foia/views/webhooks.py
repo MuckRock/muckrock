@@ -4,6 +4,7 @@ Webhooks for FOIA app
 
 # Django
 from django.conf import settings
+from django.db import transaction
 from django.http.response import (
     HttpResponse,
     HttpResponseBadRequest,
@@ -12,6 +13,7 @@ from django.http.response import (
 from django.views.decorators.csrf import csrf_exempt
 
 # Standard Library
+import base64
 import hashlib
 import hmac
 import json
@@ -112,3 +114,55 @@ def _validate_lob(signature, timestamp, body):
         time.time(),
     )
     return match and int(timestamp) + 300 > time.time()
+
+
+def _valid_mailmanapi_signature(request):
+    """Verify the signed body and reject deliveries over five minutes old."""
+    secret = settings.MAILMANAPI_WEBHOOK_SECRET
+    if not secret.startswith("whsec_"):
+        return False
+    try:
+        key = base64.b64decode(secret[6:], validate=True)
+        event_id = request.headers["webhook-id"]
+        timestamp = request.headers["webhook-timestamp"]
+        if not key or abs(time.time() - int(timestamp)) > 300:
+            return False
+        signed = f"{event_id}.{timestamp}.".encode() + request.body
+        digest = base64.b64encode(hmac.digest(key, signed, "sha256"))
+        return any(
+            hmac.compare_digest(b"v1," + digest, signature.encode())
+            for signature in request.headers["webhook-signature"].split()
+        )
+    except (KeyError, ValueError):
+        return False
+
+
+@csrf_exempt
+@transaction.atomic
+def mailmanapi_webhook(request):
+    """Keep tracking events on the mail record, including late USPS scans."""
+    if not _valid_mailmanapi_signature(request):
+        return HttpResponseForbidden()
+    try:
+        event = json.loads(request.body)
+        if not isinstance(event["type"], str):
+            raise ValueError("Invalid event type")
+        if not event["type"].startswith("mail."):
+            return HttpResponse("OK")
+        data = event["data"]
+        timestamp = dateutil.parser.isoparse(event["timestamp"])
+        if not data["id"] or timestamp.tzinfo is None:
+            raise ValueError("Missing mailpiece ID or timezone")
+        mail = MailCommunication.objects.select_for_update().get(
+            mailmanapi_id=data["id"]
+        )
+    except (KeyError, TypeError, ValueError):
+        return HttpResponseBadRequest("Invalid event")
+    except MailCommunication.DoesNotExist:
+        return HttpResponse("OK")
+
+    if data.get("tracking_number") and not mail.tracking_number:
+        mail.tracking_number = data["tracking_number"]
+        mail.save(update_fields=["tracking_number"])
+    mail.events.get_or_create(datetime=timestamp, event=event["type"])
+    return HttpResponse("OK")
