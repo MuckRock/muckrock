@@ -127,6 +127,36 @@ class TaskListViewTests(TestCase):
         assert obj_list, "Object list should not be empty."
 
 
+class RequestTaskListTests(TestCase):
+    """Test who can open the list of tasks for a single request"""
+
+    def setUp(self):
+        self.foia = FOIARequestFactory()
+        self.url = reverse("request-task-list", kwargs={"pk": self.foia.pk})
+
+    def test_anonymous_is_sent_to_login(self):
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"/accounts/login/?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    def test_request_owner_is_sent_to_login(self):
+        self.client.force_login(self.foia.user)
+        response = self.client.get(self.url)
+        self.assertRedirects(
+            response,
+            f"/accounts/login/?next={self.url}",
+            fetch_redirect_response=False,
+        )
+
+    def test_staff_see_the_request(self):
+        self.client.force_login(UserFactory(is_staff=True))
+        response = self.client.get(self.url)
+        self.assertContains(response, self.foia.title)
+
+
 @mock.patch("muckrock.message.notifications.SlackNotification.send", mock_send)
 class TaskListViewPOSTTests(TestCase):
     """Tests POST requests to the Task list view"""
