@@ -864,6 +864,7 @@ class PaymentInfoTaskList(TaskList):
         return super().task_post_helper(request, task)
 
 
+@method_decorator(user_passes_test(lambda u: u.is_staff), name="get")
 class RequestTaskList(TemplateView):
     """Displays all the tasks for a given request."""
 
