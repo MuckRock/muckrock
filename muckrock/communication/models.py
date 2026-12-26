@@ -484,6 +484,8 @@ class MailCommunication(models.Model):
         null=True,
     )
     lob_id = models.CharField(max_length=20, blank=True, default="")
+    mailmanapi_id = models.CharField(max_length=23, blank=True, null=True, unique=True)
+    tracking_number = models.CharField(max_length=64, blank=True, default="")
 
     delivered = "mail"
 
@@ -501,9 +503,21 @@ class MailCommunication(models.Model):
     def verified(self):
         """Get information on the verified status of this communication"""
         events = list(self.events.all())
-        if any(e.event.endswith(".returned_to_sender") for e in events):
+        if any(
+            e.event.endswith(".returned_to_sender")
+            or e.event
+            in ("mail.returned", "mail.failed", "mail.canceled", "mail.refunded")
+            for e in events
+        ):
             return None
         for event in events:
+            if event.event in (
+                "mail.mailed",
+                "mail.in_transit",
+                "mail.delivered",
+                "mail.receipt_ready",
+            ):
+                return {"datetime": event.datetime, "type": event.event}
             if event.event.endswith(".processed_for_delivery"):
                 return {"datetime": event.datetime, "type": "processed_for_delivery"}
         return None
@@ -664,7 +678,7 @@ class EmailOpen(models.Model):
 
 
 class MailEvent(models.Model):
-    """A letter sent through Lob has had a tracking event occur"""
+    """A tracking event for a mailed letter or check"""
 
     mail = models.ForeignKey(
         "communication.MailCommunication",

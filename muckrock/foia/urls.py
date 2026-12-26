@@ -155,6 +155,7 @@ urlpatterns = [
         r"^file/(?P<pk>\d+)/embed/$", views.FileEmbedView.as_view(), name="file-embed"
     ),
     # Webhooks
+    re_path(r"^mailmanapi/$", views.mailmanapi_webhook, name="mailmanapi-webhook"),
     re_path(r"^lob/$", views.lob_webhook, name="lob-webhook"),
     # Old URLS
     re_path(r"^multi/$", RedirectView.as_view(url="/foi/create/")),

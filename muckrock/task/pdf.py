@@ -188,6 +188,9 @@ class PDF(FPDF):
 class MailPDF(PDF):
     """Base class for other mail classes to inherit from"""
 
+    page_limit = 12
+    require_complete = False
+
     def __init__(self, comm, category, switch, amount=None):
         self.comm = comm
         self.appeal = category == "a"
@@ -195,8 +198,6 @@ class MailPDF(PDF):
         self.amount = amount
         if amount:
             self.page_limit = 6
-        else:
-            self.page_limit = 12
         super().__init__("P", "pt", "Letter")
 
     def header(self):
@@ -330,11 +331,16 @@ class MailPDF(PDF):
             new_pdf = type(self)(
                 self.comm, "a" if self.appeal else "", self.switch, self.amount
             )
+            new_pdf.page_limit = self.page_limit
+            new_pdf.require_complete = self.require_complete
             if num_msgs > 1:
                 num_msgs = 1
             else:
                 num_msgs = 0
             return new_pdf.prepare(address_override, num_msgs=num_msgs)
+
+        if self.require_complete and total_pages > self.page_limit:
+            return None, total_pages, [], None
 
         letter_pages = min(self.page, self.page_limit)
         # fpdf2 fills in {nb} from len(self.pages) when it writes the file
@@ -345,7 +351,10 @@ class MailPDF(PDF):
         writer.append(BytesIO(bytes(self.output())))
         files = []
         for file_ in self.comm.files.all():
-            total_pages = self._handle_file(file_, files, writer, letter_pages)
+            count = total_pages if self.require_complete else letter_pages
+            total_pages = self._handle_file(file_, files, writer, count)
+            if self.require_complete and files[-1][1] != "attached":
+                return None, total_pages + files[-1][2], files, None
 
         single_pdf = BytesIO()
         try:
@@ -373,6 +382,15 @@ class SnailMailPDF(MailPDF):
     """Custom PDF class for a snail mail task"""
 
     include_address = True
+
+    @classmethod
+    def for_task(cls, task):
+        """Keep long letters intact when staff print a refused submission."""
+        pdf = cls(task.communication, task.category, task.switch, task.amount)
+        if task.reason == "mail":
+            pdf.page_limit = MailmanPDF.page_limit
+            pdf.require_complete = True
+        return pdf
 
     def _extra_generate(self):
         """Add snail mail only features to PDF"""
@@ -404,6 +422,13 @@ class LobPDF(MailPDF):
         """Add Lob only features to PDF"""
         # whitespace for lob to insert address
         self.set_xy(72 * 0.4, (72 * 2.6))
+
+
+class MailmanPDF(LobPDF):
+    """Keep Lob's address space so a short letter can still go through Lob."""
+
+    page_limit = 94
+    require_complete = True
 
 
 class CoverPDF(PDF):

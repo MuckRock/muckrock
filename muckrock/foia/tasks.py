@@ -54,7 +54,7 @@ from muckrock.communication.models import (
 from muckrock.core.models import ExtractDay
 from muckrock.core.tasks import AsyncFileDownloadTask
 from muckrock.core.utils import get_dc_client, read_in_chunks, squarelet_get
-from muckrock.foia import lob
+from muckrock.foia import lob, mailmanapi
 from muckrock.foia.constants import FILE_MAGIC_BYTES
 from muckrock.foia.exceptions import SizeError
 from muckrock.foia.models import (
@@ -1151,6 +1151,27 @@ def foia_send_email(foia_pk, comm_pk, options, **kwargs):
         )
 
 
+def _send_mail(comm, mail, amount, certified, via_mailmanapi):
+    """Record the provider ID on the same mail as the submitted PDF."""
+    task_id = prepare_snail_mail.request.id
+    if comm.category == "p":
+        mail.lob_id = lob.create_check(comm, mail, mail.to_address, amount, task_id).id
+    elif via_mailmanapi:
+        with mail.pdf.open("rb") as pdf:
+            piece = mailmanapi.create_letter(
+                comm.pk,
+                lob.from_address(comm),
+                mail.to_address.lob_format(comm.foia.agency),
+                pdf.read(),
+                certified,
+            )
+        mail.mailmanapi_id = piece["id"]
+        mail.tracking_number = piece.get("tracking_number") or ""
+    else:
+        mail.lob_id = lob.create_letter(comm, mail, certified, task_id).id
+    mail.save()
+
+
 @shared_task(
     ignore_result=True,
     max_retries=6,
@@ -1160,7 +1181,7 @@ def foia_send_email(foia_pk, comm_pk, options, **kwargs):
 def prepare_snail_mail(
     comm_pk, switch, extra, certified, force=False, num_msgs=5, **kwargs
 ):
-    """Determine if we should use Lob or a snail mail task to send this snail mail"""
+    """Send a letter or check, or leave a snail mail task for staff"""
     comm = FOIACommunication.objects.get(pk=comm_pk)
     # amount may be a string if it was JSON serialized from a Decimal
     amount = float(extra.get("amount", 0))
@@ -1206,28 +1227,37 @@ def prepare_snail_mail(
         create_snail_mail_task(reason)
         return
 
-    mail, reason = lob.prepare_mail(
+    mail, reason, via_mailmanapi = lob.prepare_mail(
         comm,
         address,
         switch,
         amount,
         num_msgs,
-        retrying=bool(prepare_snail_mail.request.retries),
+        retry_provider=(
+            kwargs.get("provider", "lob")
+            if prepare_snail_mail.request.retries
+            else None
+        ),
+        mode=mailmanapi.mode_for(comm, amount, certified, force),
     )
     if reason:
         create_snail_mail_task(reason)
         return
 
-    # Retries keep the task ID, so Lob sends at most one letter per send.
-    idempotency_key = prepare_snail_mail.request.id
     try:
-        if comm.category == "p":
-            mail.lob_id = lob.create_check(
-                comm, mail, address, amount, idempotency_key
-            ).id
-        else:
-            mail.lob_id = lob.create_letter(comm, mail, certified, idempotency_key).id
-    except (ApiException, ReadTimeoutError) as exc:
+        _send_mail(comm, mail, amount, certified, via_mailmanapi)
+    except mailmanapi.Refused as exc:
+        create_snail_mail_task("mail", str(exc)[:255])
+        return
+    except (ApiException, ReadTimeoutError, mailmanapi.Unconfirmed) as exc:
+        if isinstance(exc, mailmanapi.Unconfirmed):
+            if prepare_snail_mail.request.retries >= prepare_snail_mail.max_retries:
+                create_snail_mail_task(
+                    "mail",
+                    f"Check muckrock-{comm.pk} in MailmanAPI first. {exc}"[:255],
+                )
+                return
+            kwargs["provider"] = "mailmanapi"
         if isinstance(exc, ApiException) and exc.status != 504:
             logger.error(exc, exc_info=sys.exc_info())
             create_snail_mail_task("lob", lob.error_message(exc))
@@ -1239,9 +1269,8 @@ def prepare_snail_mail(
             exc=exc,
         )
 
-    mail.save()
     comm.foia.status = comm.foia.sent_status(comm.category == "a", comm.thanks)
-    comm.foia.save(comment="sent via lob")
+    comm.foia.save(comment="sent via MailmanAPI" if via_mailmanapi else "sent via lob")
     comm.foia.update()
 
 

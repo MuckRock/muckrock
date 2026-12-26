@@ -109,6 +109,16 @@ CONFIG = [
                 ],
             },
             {
+                "name": "MailmanAPI",
+                "url": "https://mailmanapi.com/developers",
+                "description": "Optional letter delivery (overflow or all)",
+                "envvars": [
+                    ("MAILMANAPI_KEY", ""),
+                    ("MAILMANAPI_MODE", "overflow"),
+                    ("MAILMANAPI_WEBHOOK_SECRET", ""),
+                ],
+            },
+            {
                 "name": "OPENAI_API_KEY", 
                 "url": "https://openai.com/",
                 "description": "We use OpenAI to automate some support tasks",

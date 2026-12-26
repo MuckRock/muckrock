@@ -277,6 +277,7 @@ class SnailMailTask(Task):
             ("page", "The PDF was over the page limit"),
             ("attm", "There was an error processing an attachment"),
             ("lob", "There was an error sending via Lob"),
+            ("mail", "There was an error sending via MailmanAPI"),
         ),
         help_text="Reason the snail mail task was created instead of "
         "auto sending via lob",
