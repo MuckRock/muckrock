@@ -1,0 +1,2 @@
+web: DB_STATEMENT_TIMEOUT=25000 uvicorn muckrock.asgi_mcp:application --host 0.0.0.0 --port $PORT --workers ${WEB_CONCURRENCY:-2} --proxy-headers --forwarded-allow-ips='*'
+release: python manage.py migrate --check

@@ -14,6 +14,12 @@ amqp==5.3.1
     # via kombu
 annotated-types==0.7.0
     # via pydantic
+anyio==4.16.0
+    # via
+    #   httpx2
+    #   mcp
+    #   sse-starlette
+    #   starlette
 asgiref==3.11.1
     # via
     #   django
@@ -68,6 +74,7 @@ click==8.1.7
     #   click-didyoumean
     #   click-plugins
     #   click-repl
+    #   uvicorn
 click-didyoumean==0.3.1
     # via celery
 click-plugins==1.1.1
@@ -205,8 +212,18 @@ govqa @ git+https://github.com/MuckRock/govqa-py@84d08f5bfbb7a7ed163dc7a36951fdf
     # via -r pip/requirements.in
 gunicorn==23.0.0
     # via -r pip/requirements.in
+h11==0.16.0
+    # via
+    #   httpcore2
+    #   uvicorn
+httpcore2==2.18.1
+    # via httpx2
+httpx2==2.18.1
+    # via mcp
 idna==3.20
     # via
+    #   anyio
+    #   httpx2
     #   requests
     #   yarl
 img2pdf==0.5.1
@@ -225,6 +242,7 @@ jsonschema==4.21.1
     # via
     #   drf-spectacular
     #   govqa
+    #   mcp
 jsonschema-specifications==2023.12.1
     # via jsonschema
 kombu[redis]==5.6.2
@@ -247,6 +265,10 @@ markdown==3.10.2
     #   pymdown-extensions
 matplotlib-inline==0.1.7
     # via ipython
+mcp==2.3.0
+    # via -r pip/requirements.in
+mcp-types==2.3.0
+    # via mcp
 micawber==0.6.2
     # via -r pip/requirements.in
 multidict==6.9.1
@@ -260,6 +282,8 @@ oauthlib==3.3.1
     # via
     #   requests-oauthlib
     #   social-auth-core
+opentelemetry-api==1.46.2
+    # via mcp
 orderedmultidict==1.0.1
     # via furl
 packaging==23.2
@@ -310,7 +334,10 @@ pure-eval==0.2.3
 pycparser==2.20
     # via cffi
 pydantic==2.14.4
-    # via -r pip/requirements.in
+    # via
+    #   -r pip/requirements.in
+    #   mcp
+    #   mcp-types
 pydantic-core==2.50.5
     # via pydantic
 pygments==2.20.0
@@ -318,6 +345,7 @@ pygments==2.20.0
 pyjwt[crypto]==2.15.1
     # via
     #   djangorestframework-simplejwt
+    #   mcp
     #   social-auth-core
 pymdown-extensions==11.0.1
     # via -r pip/requirements.in
@@ -335,6 +363,8 @@ python-documentcloud==4.8.1
     # via -r pip/requirements.in
 python-ipware==5.0.1
     # via django-ipware
+python-multipart==0.0.36
+    # via mcp
 python-squarelet==0.6.1
     # via python-documentcloud
 python-stdnum==1.13
@@ -423,8 +453,14 @@ sqlparse==0.6.0
     # via
     #   django
     #   django-debug-toolbar
+sse-starlette==4.0.1
+    # via mcp
 stack-data==0.6.3
     # via ipython
+starlette==1.10.0
+    # via
+    #   mcp
+    #   sse-starlette
 stripe==8.11.0
     # via -r pip/requirements.in
 thefuzz==0.22.1
@@ -437,15 +473,24 @@ traitlets==5.14.3
     # via
     #   ipython
     #   matplotlib-inline
+truststore==0.10.5
+    # via
+    #   httpcore2
+    #   httpx2
 typing-extensions==4.16.0
     # via
     #   beautifulsoup4
+    #   mcp
+    #   mcp-types
+    #   opentelemetry-api
     #   pydantic
     #   pydantic-core
     #   stripe
     #   typing-inspection
 typing-inspection==0.4.5
-    # via pydantic
+    # via
+    #   mcp
+    #   pydantic
 tzdata==2025.3
     # via kombu
 tzlocal==5.3.1
@@ -462,6 +507,10 @@ urllib3==2.8.0
     #   scout-apm
     #   scrapelib
     #   sentry-sdk
+uvicorn==0.58.0
+    # via
+    #   -r pip/requirements.in
+    #   mcp
 vine==5.1.0
     # via
     #   amqp
