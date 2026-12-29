@@ -219,7 +219,13 @@
     margin-bottom: 0;
   }
 
-  & input[type="email"] {
+  & .review-agency-contact-form__fax {
+    flex: 0 1 12em;
+    margin-bottom: 0;
+  }
+
+  & input[type="email"],
+  & input[type="tel"] {
     display: block;
     width: 100%;
     box-sizing: border-box;
@@ -234,7 +240,8 @@
     margin: 0;
   }
 
-  & .repair-form__error {
+  & .repair-form__error,
+  & .repair-channel__warning {
     flex-basis: 100%;
     margin: 0;
   }

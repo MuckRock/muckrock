@@ -16,7 +16,7 @@ from dal_select2.widgets import ListSelect2
 from muckrock.accounts.models import Notification, StockResponse
 from muckrock.agency.models import Agency
 from muckrock.communication.forms import AddressForm
-from muckrock.communication.models import Address, EmailAddress
+from muckrock.communication.models import Address, EmailAddress, PhoneNumber
 from muckrock.communication.utils import get_email_or_fax
 from muckrock.core import autocomplete
 from muckrock.core.utils import generate_status_action
@@ -250,7 +250,7 @@ class ChannelRepairForm(forms.Form):
 
 
 class ContactChangeForm(forms.Form):
-    """Replace an agency's primary email, or switch it to snail mail"""
+    """Replace an agency's primary email and/or fax, or switch it to snail mail"""
 
     new_email = forms.CharField(
         label="New primary email",
@@ -260,25 +260,43 @@ class ContactChangeForm(forms.Form):
             attrs={"data-placeholder": "Search for an email address"},
         ),
     )
+    new_fax = forms.CharField(label="New primary fax", required=False)
     snail_mail = forms.BooleanField(
-        label="No email: send requests by snail mail", required=False
+        label="No email or fax: send requests by snail mail", required=False
     )
 
     def clean_new_email(self):
         """The new primary as an EmailAddress row"""
         return _fetch_email(self.cleaned_data["new_email"])
 
+    def clean_new_fax(self):
+        """The new primary fax as a PhoneNumber row"""
+        value = self.cleaned_data["new_fax"].strip()
+        if not value:
+            return None
+        fax = PhoneNumber.objects.fetch(value)
+        if fax is None:
+            raise forms.ValidationError("Enter a valid fax number")
+        return fax
+
     def clean(self):
-        """Exactly one of an address or snail mail"""
+        """An email, a fax or both; or else snail mail alone"""
         cleaned_data = super().clean()
         new_email = cleaned_data.get("new_email")
+        new_fax = cleaned_data.get("new_fax")
         snail_mail = cleaned_data.get("snail_mail")
-        if snail_mail and new_email:
+        if snail_mail and (new_email or new_fax):
             self.add_error(
-                "new_email", "Leave this blank to switch the agency to snail mail"
+                None,
+                "Leave the email and fax blank to switch the agency to snail mail",
             )
-        elif not snail_mail and not new_email and "new_email" not in self.errors:
-            self.add_error("new_email", "Required unless snail mail is checked")
+        elif (
+            not snail_mail
+            and not new_email
+            and not new_fax
+            and not {"new_email", "new_fax"} & set(self.errors)
+        ):
+            self.add_error(None, "Enter a new email or fax, or check snail mail")
         _reject_portal_address(self, new_email)
         return cleaned_data
 
