@@ -53,6 +53,13 @@
     }
 }
 
+/* the generic .metadata dfn rule makes a label heading-sized with a line of */
+/* space under it, unlike the other stat labels in this sidebar */
+.profile .metadata .request-usage dfn {
+    margin-bottom: 0;
+    font-size: var(--size-1);
+}
+
 .account.profile {
     .fullname {
         margin-bottom: 0;

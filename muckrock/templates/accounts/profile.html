@@ -64,14 +64,7 @@
     </p>
   {% endif %}
   {% if user == user_obj %}
-    <dl class="stats">
-      {% if user.profile.individual_organization.requests_per_month %}
-        <dt>Monthly Requests</dt>
-        <dd>{{ user_obj.profile.individual_organization.monthly_requests }}</dd>
-      {% endif %}
-      <dt>Requests Remaining</dt>
-      <dd>{{ user_obj.profile.individual_organization.number_requests }}</dd>
-    </dl>
+    {% include "lib/pattern/request_usage.html" with organization=user_obj.profile.individual_organization only %}
   {% endif %}
   <dl class="stats">
     <dt> Pages Released by Records Requests </dt>
@@ -79,21 +72,18 @@
   </dl>
   {% for org in organizations %}
     {% if not org.individual %}
-      <p class="organization">
-        {# XXX owner -> admin #}
-        {% if org.owner == user_obj %}Owner{% else %}Member{% endif %} of
-        <a href="{% url 'org-detail' org.slug %}" title="{{ org }}'s organization page">
-          {{ org }}
-        </a> 
+      <div class="organization">
+        <p>
+          {# XXX owner -> admin #}
+          {% if org.owner == user_obj %}Owner{% else %}Member{% endif %} of
+          <a href="{% url 'org-detail' org.slug %}" title="{{ org }}'s organization page">
+            {{ org }}
+          </a>
+        </p>
         {% if user == user_obj %}
-          <dl class="stats">
-            <dt>Monthly Requests</dt>
-            <dd>{{ org.monthly_requests }}</dd>
-            <dt>Requests Remaining</dt>
-            <dd>{{ org.number_requests }}</dd>
-          </dl>
+          {% include "lib/pattern/request_usage.html" with organization=org only %}
         {% endif %}
-      </p>
+      </div>
     {% endif %}
   {% endfor %}
   {% if user == user_obj and user.is_staff %}

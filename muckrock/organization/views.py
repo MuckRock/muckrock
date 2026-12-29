@@ -76,12 +76,6 @@ class OrganizationDetailView(DetailView):
             "-memberships__admin", "username"
         )
         context["admins"] = organization.users.filter(memberships__admin=True)
-        if organization.requests_per_month > 0:
-            context["requests_progress"] = (
-                float(organization.monthly_requests) / organization.requests_per_month
-            ) * 100
-        else:
-            context["requests_progress"] = 0
 
         context["sidebar_admin_url"] = reverse(
             "admin:organization_organization_change", args=(organization.pk,)
