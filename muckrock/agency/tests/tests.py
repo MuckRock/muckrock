@@ -7,6 +7,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import Http404
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from django.utils.html import strip_tags
 
 # Standard Library
 import json
@@ -32,7 +33,10 @@ from muckrock.foia.factories import (
     FOIARequestFactory,
     FOIATemplateFactory,
 )
-from muckrock.jurisdiction.factories import LocalJurisdictionFactory
+from muckrock.jurisdiction.factories import (
+    LocalJurisdictionFactory,
+    StateJurisdictionFactory,
+)
 
 
 class TestAgencyUnit(TestCase):
@@ -330,3 +334,175 @@ class TestAgencyComposerAutocomplete(TestCase):
         assert agency.name == "Police Department"
         assert agency.jurisdiction == boston
         assert agency.status == "pending"
+
+    def _search_result(self, agency):
+        """The rendered autocomplete result for the agency"""
+        self.client.force_login(UserFactory())
+        response = self.client.get(
+            reverse("agency-composer-autocomplete"), {"q": agency.name}
+        )
+        return next(r for r in response.json()["results"] if r["id"] == str(agency.pk))
+
+    def test_proxy_agency_without_a_proxy_shows_a_residency_requirement_badge(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        result = self._search_result(agency)
+
+        for label in (result["text"], result["selected_text"]):
+            assert "Residency Requirement" in label
+            assert "Residents Only" not in label
+            assert "local volunteer will file" not in label
+
+    def test_residency_badge_explains_itself_in_a_tooltip(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        result = self._search_result(agency)
+
+        for label in (result["text"], result["selected_text"]):
+            assert 'title="This agency doesn&#x27;t accept out of state' in label
+            assert "we don&#x27;t have a volunteer filer in Massachusetts" in label
+            assert "your request will likely be rejected" in label
+            assert 'class="exempt-note"' not in label
+
+    def test_only_the_selected_residency_badge_takes_keyboard_focus(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        result = self._search_result(agency)
+
+        note_id = f"residency-note-{agency.pk}"
+        assert 'tabindex="0"' in result["selected_text"]
+        assert f'aria-describedby="{note_id}"' in result["selected_text"]
+        assert f'id="{note_id}"' in result["selected_text"]
+        # Options in the dropdown list are navigated from the search box
+        assert "tabindex" not in result["text"]
+        assert "aria-describedby" not in result["text"]
+
+    def test_proxy_agency_with_a_proxy_promises_a_volunteer_filer(self):
+        agency = AgencyFactory(requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state=agency.jurisdiction.abbrev)
+
+        result = self._search_result(agency)
+
+        assert "Proxy Required" in result["text"]
+        assert "local volunteer will file" in result["text"]
+        assert "Residency Requirement" not in result["text"]
+        assert "likely be rejected" not in result["text"]
+
+
+class TestComposerProxyWarning(TestCase):
+    """The composer warns about agencies that need an in-state requester when we
+    have no proxy for their state"""
+
+    def setUp(self):
+        FOIATemplateFactory.create()
+
+    def _proxy_warning(self, *agencies):
+        request = RequestFactory().get(
+            reverse("agency-boilerplate"), {"agencies": [a.pk for a in agencies]}
+        )
+        request = mock_middleware(request)
+        request.user = UserFactory()
+        return json.loads(boilerplate(request).content)["proxy_warning"]
+
+    def _plain_text(self, warning):
+        """The warning with its markup removed"""
+        return " ".join(strip_tags(warning).split())
+
+    def test_warns_when_the_state_has_no_proxy(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        warning = self._plain_text(self._proxy_warning(agency))
+
+        assert (
+            "Requests to Massachusetts agencies require in-state residency, and we "
+            "currently don't have a volunteer who can file them for you."
+        ) in warning
+        assert "your request will likely be rejected" in warning
+        assert agency.name not in warning
+
+    def test_links_the_state_to_its_place_page(self):
+        agency = AgencyFactory(requires_proxy=True)
+
+        warning = self._proxy_warning(agency)
+
+        assert f'<a href="{agency.jurisdiction.get_absolute_url()}"' in warning
+        assert ">Massachusetts</a>" in warning
+
+    def test_links_to_the_help_docs(self):
+        warning = self._proxy_warning(AgencyFactory(requires_proxy=True))
+
+        assert 'href="https://help.muckrock.com/' in warning
+        assert "Learn more about residency requirements" in warning
+
+    def test_names_the_state_for_a_local_agency(self):
+        agency = AgencyFactory(
+            jurisdiction=LocalJurisdictionFactory(), requires_proxy=True
+        )
+
+        warning = self._plain_text(self._proxy_warning(agency))
+
+        assert "Requests to Massachusetts agencies" in warning
+        assert "Boston" not in warning
+
+    def test_warns_when_the_jurisdiction_always_requires_a_proxy(self):
+        agency = AgencyFactory(jurisdiction=StateJurisdictionFactory(always_proxy=True))
+
+        assert "likely be rejected" in self._proxy_warning(agency)
+
+    def test_no_warning_when_the_state_has_a_proxy(self):
+        agency = AgencyFactory(requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state=agency.jurisdiction.abbrev)
+
+        assert self._proxy_warning(agency) == ""
+
+    def test_no_warning_when_the_agency_does_not_require_a_proxy(self):
+        assert self._proxy_warning(AgencyFactory()) == ""
+
+    def test_no_warning_when_no_agencies_are_selected(self):
+        assert self._proxy_warning() == ""
+
+    def test_names_only_the_states_missing_a_proxy(self):
+        missing = AgencyFactory(requires_proxy=True)
+        texas = StateJurisdictionFactory(name="Texas", abbrev="TX")
+        covered = AgencyFactory(jurisdiction=texas, requires_proxy=True)
+        UserFactory(profile__proxy=True, profile__state="TX")
+
+        warning = self._plain_text(self._proxy_warning(missing, covered))
+
+        assert "Requests to Massachusetts agencies" in warning
+        assert "Texas" not in warning
+
+    def test_names_a_state_once_however_many_of_its_agencies_are_selected(self):
+        agencies = AgencyFactory.create_batch(3, requires_proxy=True)
+
+        warning = self._proxy_warning(*agencies)
+
+        assert warning.count(agencies[0].jurisdiction.get_absolute_url()) == 1
+
+    def test_joins_two_states_with_and(self):
+        agencies = self._agencies_in(["Kentucky", "KY"], ["Arkansas", "AR"])
+
+        warning = self._plain_text(self._proxy_warning(*agencies))
+
+        assert "Requests to Arkansas and Kentucky agencies require" in warning
+
+    def test_joins_three_states_in_a_serial_list(self):
+        agencies = self._agencies_in(
+            ["Tennessee", "TN"], ["Kentucky", "KY"], ["Arkansas", "AR"]
+        )
+
+        warning = self._plain_text(self._proxy_warning(*agencies))
+
+        assert (
+            "Requests to Arkansas, Kentucky, and Tennessee agencies require" in warning
+        )
+
+    def _agencies_in(self, *states):
+        """A proxy-requiring agency in each (name, abbrev) state, with no proxies"""
+        return [
+            AgencyFactory(
+                jurisdiction=StateJurisdictionFactory(name=name, abbrev=abbrev),
+                requires_proxy=True,
+            )
+            for name, abbrev in states
+        ]

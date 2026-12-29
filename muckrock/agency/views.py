@@ -162,7 +162,7 @@ def redirect_flag(request, jurisdiction, jidx, slug, idx):
 
 
 def boilerplate(request):
-    """Return the boilerplate language for requests to the given agency"""
+    """Return the boilerplate language and any proxy warning for the given agencies"""
 
     p_int = re.compile(r"[0-9]+")
     agency_pks = request.GET.getlist("agencies")
@@ -173,8 +173,24 @@ def boilerplate(request):
     intro, outro = FOIATemplate.objects.render(
         agencies, request.user, None, split=True, html=True
     )
+    states = sorted(
+        {
+            agency.jurisdiction.legal
+            for agency in agencies.select_related("jurisdiction__parent")
+            if agency.get_proxy_info()["missing_proxy"]
+        },
+        key=lambda jurisdiction: jurisdiction.name,
+    )
     return JsonResponse(
-        {"intro": linebreaks(intro.strip()), "outro": linebreaks(outro.strip())}
+        {
+            "intro": linebreaks(intro.strip()),
+            "outro": linebreaks(outro.strip()),
+            "proxy_warning": (
+                render_to_string("forms/foia/proxy_warning.html", {"states": states})
+                if states
+                else ""
+            ),
+        }
     )
 
 
@@ -369,6 +385,7 @@ class AgencyComposerAutocomplete(AgencyAutocomplete):
         "jurisdiction__name",
         "jurisdiction__level",
         "jurisdiction__parent__abbrev",
+        "jurisdiction__parent__name",
     )
     create_field = "name"
     validate_create = True
@@ -449,8 +466,8 @@ class AgencyComposerAutocomplete(AgencyAutocomplete):
         )
 
     def get_selected_result_label(self, result):
-        """Show full template for selected label"""
-        return self.get_result_label(result)
+        """Show full template for selected label, where badges can take focus"""
+        return render_to_string(self.template, {"choice": result, "selected": True})
 
     def get_create_option(self, context, q):
         """Split the jurisdiction out for the create option"""
