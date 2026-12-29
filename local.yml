@@ -11,7 +11,7 @@ services:
       dockerfile: ./compose/local/django/Dockerfile
       additional_contexts:
         squarelet_certs: ${SQUARELET_PATH:-../squarelet}/config/certs
-    image: muckrock_local_django
+    image: muckrock_local_django:${COMPOSE_PROJECT_NAME:-muckrock}
     depends_on:
       - muckrock_redis
       - muckrock_postgres
@@ -27,18 +27,18 @@ services:
     networks:
       default:
         aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
+          - dev.muckrock.com.internal
+          - dev.foiamachine.org.internal
       squarelet_default:
         aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
+          - dev.muckrock.com.internal
+          - dev.foiamachine.org.internal
 
   muckrock_postgres:
     build:
       context: .
       dockerfile: ./compose/production/postgres/Dockerfile15
-    image: muckrock_production_postgres15
+    image: muckrock_production_postgres15:${COMPOSE_PROJECT_NAME:-muckrock}
     volumes:
       - postgres15_data_local:/var/lib/postgresql/data
       - postgres15_backup_local:/backups
@@ -50,7 +50,7 @@ services:
 
   muckrock_celeryworker:
     <<: *django
-    image: muckrock_local_celeryworker
+    image: muckrock_local_celeryworker:${COMPOSE_PROJECT_NAME:-muckrock}
     ports: []
     depends_on:
       - muckrock_redis
@@ -66,7 +66,7 @@ services:
 
   muckrock_celerybeat:
     <<: *django
-    image: muckrock_local_celerybeat
+    image: muckrock_local_celerybeat:${COMPOSE_PROJECT_NAME:-muckrock}
     ports: []
     depends_on:
       - muckrock_redis
@@ -82,7 +82,7 @@ services:
     build:
       context: .
       dockerfile: ./compose/local/vite.Dockerfile
-    image: muckrock_local_vite
+    image: muckrock_local_vite:${COMPOSE_PROJECT_NAME:-muckrock}
     restart: always
     ports:
       - "4201:4200"
@@ -90,16 +90,10 @@ services:
     volumes:
       - ".:/app"
       - "/app/node_modules"
-    networks:
-      default:
-        aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
-      squarelet_default:
-        aliases:
-          - internal.dev.muckrock.com
-          - internal.dev.foiamachine.org
 
 networks:
+  # Squarelet's nginx proxies dev.muckrock.com to whichever container holds the
+  # dev.*.internal alias here. A second checkout sets
+  # SQUARELET_NETWORK_EXTERNAL=false in .env to get a private network instead.
   squarelet_default:
-    external: true
+    external: ${SQUARELET_NETWORK_EXTERNAL:-true}
