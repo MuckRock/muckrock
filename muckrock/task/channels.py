@@ -15,13 +15,15 @@ command to fix rather than something this layer should hide.
 """
 
 # Django
-from django.db.models import Count, Max, OuterRef, Q, Subquery
+from django.db.models import Count, DateTimeField, Max, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.urls import reverse
 from django.utils import timezone
 
 # Standard Library
+import re
 from dataclasses import dataclass, field
+from urllib.parse import urlparse
 
 # MuckRock
 from muckrock.communication.models import (
@@ -29,6 +31,7 @@ from muckrock.communication.models import (
     EmailCommunication,
     EmailError,
     EmailOpen,
+    PortalCommunication,
 )
 from muckrock.portal.models import PORTAL_TYPES
 from muckrock.task.constants import REVIEW_AGENCY_FOLLOWUP
@@ -238,7 +241,16 @@ def agency_channels(agency):
             last_response_datetime=Max(
                 "communications__datetime",
                 filter=Q(communications__response=True),
-            )
+            ),
+            first_portal_activity=(
+                Subquery(
+                    _portal_activity(agency.portal, foia=OuterRef("pk"))
+                    .order_by("sent_datetime")
+                    .values("sent_datetime")[:1]
+                )
+                if agency.portal is not None
+                else Value(None, output_field=DateTimeField())
+            ),
         )
     )
 
@@ -290,6 +302,29 @@ def agency_channels(agency):
 # Pinned so a test can assert the roster cost does not grow with channel count.
 # Bump it deliberately, never to make a failing assertion pass.
 agency_channels.__query_count__ = 4
+
+
+def _portal_activity(portal, **foia_filter):
+    """Communications on some requests through this portal
+
+    Any at all means the request is likely filed there already, and a move to
+    the portal would file it a second time.  Matched by host rather than by
+    row: some portals have several rows, with different URLs on one host.
+    """
+    host = urlparse(portal.url).hostname or ""
+    return PortalCommunication.objects.filter(
+        portal__url__iregex=r"^https?://%s([:/?#]|$)" % re.escape(host),
+        **{"communication__%s" % key: value for key, value in foia_filter.items()},
+    )
+
+
+def filed_in_portal(foias, portal):
+    """The pks of the requests likely filed in this portal already"""
+    return set(
+        _portal_activity(portal, foia__in=foias).values_list(
+            "communication__foia_id", flat=True
+        )
+    )
 
 
 def _address_stats(addresses):
@@ -476,6 +511,8 @@ def _serialize_channel(channel):
                 "date_submitted": _isoformat(foia.composer.datetime_submitted),
                 "last_response": _isoformat(foia.last_response_datetime),
                 "url": foia.get_absolute_url(),
+                # Set when a portal move would file the request a second time
+                "first_portal_activity": _isoformat(foia.first_portal_activity),
             }
             for foia in channel.foias
         ],

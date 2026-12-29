@@ -124,7 +124,7 @@ class TestRepairRecord(ChannelRepairMixin, RunCommitHooksMixin, TestCase):
         Called directly: the form refuses this submission before it gets here.
         """
         address, foias, task = self.make_channel("old@agency.gov")
-        _tasks, _skipped, repair = ReviewAgencyTask.repair_channels(
+        _tasks, _skipped, _rerouted, repair = ReviewAgencyTask.repair_channels(
             agency=self.agency,
             user=self.user,
             new_email=None,

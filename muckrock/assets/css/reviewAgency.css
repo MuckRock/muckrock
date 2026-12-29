@@ -283,6 +283,7 @@
 
 .repair-channels__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--ra-vr) / 2);
 }
@@ -297,6 +298,8 @@
   align-items: center;
   gap: 0.25em;
   margin: 0;
+  /* Wrapping inside a label leaves its checkbox between two lines */
+  white-space: nowrap;
   cursor: pointer;
 }
 

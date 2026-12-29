@@ -50,6 +50,10 @@
   // A working primary is the likeliest replacement, so it starts filled in
   let newEmail = $state(untrack(() => (primaryIsSound ? primary.email : "")));
   let onlyNeedingAttention = $state(true);
+  // Requests with portal history are likely filed there already, and a
+  // portal move would file them again, so they stay out of a selection
+  // until a staffer asks to see them
+  let hideInPortal = $state(true);
   let snailMail = $state(false);
   // A repair almost always finishes its task; staff opt out, not in
   let resolve = $state(true);
@@ -106,6 +110,19 @@
   );
   let hiddenCount = $derived(channels.length - visibleChannels.length);
 
+  // Anything already selected still shows, so hiding never hides part of
+  // what is about to be submitted
+  function visibleFoias(channel) {
+    return hideInPortal
+      ? channel.foias.filter(
+          (foia) => !foia.first_portal_activity || selectedFoias.has(foia.id),
+        )
+      : channel.foias;
+  }
+  let inPortal = $derived(
+    channels.flatMap((c) => c.foias).filter((foia) => foia.first_portal_activity),
+  );
+
   // Requests stuck on a flagged channel are blocked; on a healthy one they
   // are stale.  Both move with a repair, but they are different problems.
   let selectedStuck = $derived(
@@ -119,6 +136,14 @@
         { blocked: 0, stale: 0 },
       ),
   );
+
+  let selectedInPortal = $derived(
+    inPortal.filter((foia) => selectedFoias.has(foia.id)).length,
+  );
+  // Filing one of these again makes a duplicate request in the portal, so
+  // the server only reroutes them unless asked to file them again
+  let skipRefiling = $state(true);
+  let alreadyFiled = $derived(skipRefiling ? selectedInPortal : 0);
 
   // Moving requests never changes the agency's primary; that is the contact
   // form's job, so selecting a broken primary points there
@@ -163,7 +188,7 @@
       channel.foias.forEach((foia) => foiaIds.delete(foia.id));
     } else {
       channelIds.add(channel.id);
-      channel.foias.forEach((foia) => foiaIds.add(foia.id));
+      visibleFoias(channel).forEach((foia) => foiaIds.add(foia.id));
     }
     setSelection(channelIds, foiaIds);
   }
@@ -184,7 +209,7 @@
     const foiaIds = new Set();
     visibleChannels.forEach((c) => {
       channelIds.add(c.id);
-      c.foias.forEach((foia) => foiaIds.add(foia.id));
+      visibleFoias(c).forEach((foia) => foiaIds.add(foia.id));
     });
     setSelection(channelIds, foiaIds);
   }
@@ -244,6 +269,9 @@
   <input type="hidden" name="repair_via" value={repairVia} />
   <input type="hidden" name="channel_pks" value={[...selectedChannels].join(",")} />
   <input type="hidden" name="foia_pks" value={[...selectedFoias].join(",")} />
+  {#if !skipRefiling}
+    <input type="hidden" name="refile_in_portal" value="on" />
+  {/if}
 
   <!-- A section rather than a fieldset: a legend cannot sit in a flex header -->
   <section class="repair-channels" aria-labelledby="repair-channels-heading">
@@ -257,6 +285,12 @@
             ({hiddenCount} hidden)
           {/if}
         </label>
+        {#if inPortal.length}
+          <label class="repair-channels__filter">
+            <input type="checkbox" bind:checked={hideInPortal} />
+            Hide requests likely already in the portal ({inPortal.length})
+          </label>
+        {/if}
         <button type="button" onclick={selectAllVisible}>
           Select all
         </button>
@@ -343,8 +377,15 @@
           {/if}
 
           {#if channel.foias.length}
+            {@const shownFoias = visibleFoias(channel)}
             <details open={selectedChannels.has(channel.id)}>
-              <summary>{channel.foias.length} request(s) routed here</summary>
+              <summary>
+                {channel.foias.length} request(s) routed here
+                {#if shownFoias.length < channel.foias.length}
+                  ({channel.foias.length - shownFoias.length} likely already in
+                  the portal, hidden)
+                {/if}
+              </summary>
               <table class="repair-requests">
                 <thead>
                   <tr>
@@ -354,7 +395,7 @@
                     <th scope="col">Last response</th>
                   </tr>
                 </thead>
-                {#each groupByStatus(channel.foias) as group (group.status)}
+                {#each groupByStatus(shownFoias) as group (group.status)}
                   {@const groupSelected = group.foias.filter((foia) =>
                     selectedFoias.has(foia.id),
                   ).length}
@@ -384,7 +425,14 @@
                             onchange={() => toggleFoia(foia.id)}
                           />
                         </td>
-                        <td><a href={foia.url}>{foia.title}</a></td>
+                        <td>
+                          <a href={foia.url}>{foia.title}</a>
+                          {#if foia.first_portal_activity}
+                            <span class="badge">
+                              In portal since {formatDate(foia.first_portal_activity)}
+                            </span>
+                          {/if}
+                        </td>
                         <td>
                           {#if foia.date_submitted}
                             <time datetime={foia.date_submitted}>
@@ -455,9 +503,30 @@
           {#if selectedStuck.stale}
             and <strong>{selectedStuck.stale}</strong> stale
           {/if}
-          request(s) to the portal. Each is resubmitted by hand through its own
-          Portal Task.
+          request(s) to the portal.
+          {#if alreadyFiled}
+            {@const refiled = selectedFoias.size - alreadyFiled}
+            <strong>{refiled}</strong>
+            {refiled === 1 ? "is" : "are"} resubmitted by hand, each through its own
+            Portal Task.
+          {:else}
+            Each is resubmitted by hand through its own Portal Task.
+          {/if}
         </p>
+        {#if selectedInPortal}
+          {@const one = selectedInPortal === 1}
+          <label>
+            <input type="checkbox" bind:checked={skipRefiling} />
+            Don't file the {selectedInPortal} request{one ? "" : "s"} likely already
+            in the portal again; just send {one ? "its" : "their"} follow-ups there
+          </label>
+          {#if !skipRefiling}
+            <p class="repair-channel__warning">
+              Each gets a Portal Task to file it again, which may duplicate the
+              request in the portal.
+            </p>
+          {/if}
+        {/if}
 
         {#if portal}
           <p>

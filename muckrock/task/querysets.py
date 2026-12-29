@@ -361,6 +361,7 @@ class ReviewAgencyTaskQuerySet(TaskQuerySet):
     @staticmethod
     def _repairs():
         """Repairs with what their readout links to"""
+        requests = FOIARequest.objects.select_related("agency__jurisdiction")
         return task.models.ReviewAgencyRepair.objects.select_related(
             "user", "new_email", "portal"
         ).prefetch_related(
@@ -370,10 +371,8 @@ class ReviewAgencyTaskQuerySet(TaskQuerySet):
                     "foia__agency__jurisdiction"
                 ).order_by("datetime", "pk"),
             ),
-            Prefetch(
-                "skipped",
-                queryset=FOIARequest.objects.select_related("agency__jurisdiction"),
-            ),
+            Prefetch("skipped", queryset=requests),
+            Prefetch("rerouted", queryset=requests),
         )
 
     def annotate_blocked(self):

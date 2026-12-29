@@ -151,6 +151,69 @@
   font-weight: 500;
 }
 
+.review-agency-primary {
+  padding: var(--ra-vr);
+  border: 1px solid var(--ra-grey-7);
+  background: var(--ra-white);
+  border-radius: 4px;
+}
+
+.review-agency-primary h2 {
+  margin-top: 0;
+}
+
+.review-agency-primary p {
+  margin: 0 0 calc(var(--ra-vr) / 2);
+}
+
+.review-agency-primary--broken {
+  border-left: 4px solid var(--ra-yellow-dark);
+}
+
+.review-agency-primary__warning {
+  color: var(--ra-yellow-dark);
+}
+
+.review-agency-primary__hint {
+  color: var(--ra-grey-3);
+}
+
+.review-agency-contact-form {
+  align-items: flex-end;
+  gap: calc(var(--ra-vr) / 2) var(--ra-vr);
+  flex-wrap: wrap;
+  display: flex;
+}
+
+.review-agency-contact-form .email-autocomplete {
+  flex: 18em;
+  margin-bottom: 0;
+}
+
+.review-agency-contact-form .review-agency-contact-form__fax {
+  flex: 0 12em;
+  margin-bottom: 0;
+}
+
+.review-agency-contact-form input[type=email],
+.review-agency-contact-form input[type=tel] {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 0;
+  display: block;
+}
+
+.review-agency-contact-form .button,
+.review-agency-contact-form label {
+  margin: 0;
+}
+
+.review-agency-contact-form .repair-channel__warning,
+.review-agency-contact-form .repair-form__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .review-agency-channels {
   padding: var(--ra-vr);
   border: 1px solid var(--ra-grey-7);
@@ -185,6 +248,7 @@
 .repair-channels__actions {
   align-items: center;
   gap: calc(var(--ra-vr) / 2);
+  flex-wrap: wrap;
   display: flex;
 }
 
@@ -194,6 +258,7 @@
 }
 
 .repair-channels__filter {
+  white-space: nowrap;
   cursor: pointer;
   align-items: center;
   gap: 0.25em;
