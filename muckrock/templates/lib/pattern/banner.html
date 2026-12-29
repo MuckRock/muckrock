@@ -42,12 +42,25 @@
         return; // Keep banner hidden
     }
 
+    // The banner sits above the navigation in the fixed header, so the page
+    // content needs to clear it. Share its height with the stylesheet, and
+    // keep it current as the text rewraps (resizing, rotating, fonts loading).
+    const rootStyle = document.documentElement.style;
+    function updateBannerHeight() {
+        rootStyle.setProperty('--banner-height', banner.getBoundingClientRect().height + 'px');
+    }
+    updateBannerHeight();
+    const resizeObserver = new ResizeObserver(updateBannerHeight);
+    resizeObserver.observe(banner);
+
     // Handle dismiss button
     const dismissButton = banner.querySelector('.banner-dismiss');
     if (dismissButton) {
         dismissButton.addEventListener('click', function() {
             // Immediately hide banner for instant feedback
             banner.style.display = 'none';
+            resizeObserver.disconnect();
+            rootStyle.removeProperty('--banner-height');
 
             // Store in sessionStorage as backup
             sessionStorage.setItem(storageKey, 'true');

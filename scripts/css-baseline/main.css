@@ -9329,24 +9329,19 @@ div.place-map:after {
 }
 
 .global-header {
+  z-index: 100;
+  border-bottom: 1px solid #97a1ad;
   flex-wrap: nowrap;
   margin-bottom: 0;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  box-shadow: 0 2px 8px #00000040;
 }
 
 .global-header + * {
-  margin-top: 2.6875em !important;
-}
-
-@media (width >= 27em) {
-  .global-header {
-    z-index: 100;
-    border-bottom: 1px solid #97a1ad;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    box-shadow: 0 2px 8px #00000040;
-  }
+  margin-top: calc(2.6875em + var(--banner-height, 0px)) !important;
 }
 
 @media (width <= 27em) {
@@ -9829,18 +9824,6 @@ div.place-map:after {
   flex-wrap: nowrap;
   flex: auto;
   position: relative;
-}
-
-@media (width <= 27em) {
-  #site-nav {
-    z-index: 100;
-    border-bottom: 1px solid #97a1ad;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    box-shadow: 0 2px 8px #00000040;
-  }
 }
 
 #site-nav .global-search {
