@@ -6,9 +6,11 @@ Tests for the FOIA views
 
 # Django
 from django.contrib.auth.models import AnonymousUser, User
+from django.db import connection
 from django.http.request import QueryDict
 from django.http.response import Http404
 from django.test import RequestFactory, TestCase
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
 
@@ -16,6 +18,7 @@ from django.utils import timezone
 import datetime
 from datetime import date, timedelta
 from operator import attrgetter
+from unittest import mock
 
 # Third Party
 import pytest
@@ -59,6 +62,7 @@ from muckrock.jurisdiction.factories import ExampleAppealFactory
 from muckrock.jurisdiction.models import Appeal
 from muckrock.project.forms import ProjectManagerForm
 from muckrock.task.factories import (
+    NewAgencyTaskFactory,
     PortalTaskFactory,
     ResponseTaskFactory,
     SnailMailTaskFactory,
@@ -119,59 +123,6 @@ class TestFOIAViews(TestCase):
                         reverse=(order == "desc"),
                     )
                 ]
-
-    def test_foia_processing_list(self):
-        """Test the foia processing list view"""
-
-        user = UserFactory(username="adam", is_staff=True)
-        self.client.force_login(user)
-        get_allowed(self.client, reverse("foia-list-processing"))
-
-    def test_foia_processing_list_days(self):
-        """Processing days only show for submitted requests, task age always shows"""
-
-        user = UserFactory(is_staff=True)
-        self.client.force_login(user)
-        stale = FOIARequestFactory(
-            status="ack", date_processing=date.today() - timedelta(days=17)
-        )
-        task = PortalTaskFactory(communication__foia=stale)
-        PortalTask.objects.filter(pk=task.pk).update(
-            date_created=timezone.now() - timedelta(days=3)
-        )
-        submitted = FOIARequestFactory(
-            status="submitted", date_processing=date.today() - timedelta(days=11)
-        )
-        PortalTaskFactory(communication__foia=submitted)
-
-        response = get_allowed(self.client, reverse("foia-list-processing-portal"))
-        content = response.content.decode()
-        assert "17 days" not in content
-        assert "3 days" in content
-        assert "11 days" in content
-
-    def test_foia_processing_list_sort_task_age(self):
-        """Processing requests can be sorted by the age of their open task"""
-
-        user = UserFactory(is_staff=True)
-        self.client.force_login(user)
-        no_task = FOIARequestFactory(status="submitted")
-        newer = FOIARequestFactory(status="submitted")
-        newer_task = PortalTaskFactory(communication__foia=newer)
-        older = FOIARequestFactory(status="submitted")
-        older_task = SnailMailTaskFactory(communication__foia=older)
-        PortalTask.objects.filter(pk=newer_task.pk).update(
-            date_created=timezone.now() - timedelta(days=5)
-        )
-        SnailMailTask.objects.filter(pk=older_task.pk).update(
-            date_created=timezone.now() - timedelta(days=9)
-        )
-
-        url = reverse("foia-list-processing")
-        response = get_allowed(self.client, url + "?sort=task_age&order=desc")
-        assert list(response.context["object_list"]) == [older, newer, no_task]
-        response = get_allowed(self.client, url + "?sort=task_age&order=asc")
-        assert list(response.context["object_list"]) == [no_task, newer, older]
 
     def test_foia_bad_sort(self):
         """Test sorting against a non-existant field"""
@@ -262,6 +213,220 @@ class TestFOIAViews(TestCase):
                 },
             ),
         )
+
+
+class TestProcessingRequestList(TestCase):
+    """Tests for the staff processing request lists"""
+
+    def test_foia_processing_list(self):
+        """Test the foia processing list view"""
+
+        user = UserFactory(username="adam", is_staff=True)
+        self.client.force_login(user)
+        get_allowed(self.client, reverse("foia-list-processing"))
+
+    def test_foia_processing_list_scrolls(self):
+        """The processing table sits in a box that scrolls when it is too wide"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        FOIARequestFactory(status="submitted")
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        content = response.content.decode()
+        wrapper = content.index('<div class="processing-table">')
+        assert (
+            wrapper
+            < content.index("<table", wrapper)
+            < content.index("</div>", wrapper)
+        )
+
+    def test_foia_processing_list_days(self):
+        """Processing days only show for submitted requests, task age always shows"""
+
+        user = UserFactory(is_staff=True)
+        self.client.force_login(user)
+        stale = FOIARequestFactory(
+            status="ack", date_processing=date.today() - timedelta(days=17)
+        )
+        task = PortalTaskFactory(communication__foia=stale)
+        PortalTask.objects.filter(pk=task.pk).update(
+            date_created=timezone.now() - timedelta(days=3)
+        )
+        submitted = FOIARequestFactory(
+            status="submitted", date_processing=date.today() - timedelta(days=11)
+        )
+        PortalTaskFactory(communication__foia=submitted)
+
+        response = get_allowed(self.client, reverse("foia-list-processing-portal"))
+        content = response.content.decode()
+        assert "17 days" not in content
+        assert "3 days" in content
+        assert "11 days" in content
+
+    def test_foia_processing_list_sort_task_age(self):
+        """Processing requests can be sorted by the age of their open task"""
+
+        user = UserFactory(is_staff=True)
+        self.client.force_login(user)
+        no_task = FOIARequestFactory(status="submitted")
+        newer = FOIARequestFactory(status="submitted")
+        newer_task = PortalTaskFactory(communication__foia=newer)
+        older = FOIARequestFactory(status="submitted")
+        older_task = SnailMailTaskFactory(communication__foia=older)
+        PortalTask.objects.filter(pk=newer_task.pk).update(
+            date_created=timezone.now() - timedelta(days=5)
+        )
+        SnailMailTask.objects.filter(pk=older_task.pk).update(
+            date_created=timezone.now() - timedelta(days=9)
+        )
+
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, url + "?sort=task_age&order=desc")
+        assert list(response.context["object_list"]) == [older, newer, no_task]
+        response = get_allowed(self.client, url + "?sort=task_age&order=asc")
+        assert list(response.context["object_list"]) == [no_task, newer, older]
+
+    def test_foia_processing_list_shows_highest_priority_task(self):
+        """A request with several open tasks shows the highest priority one"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        foia = FOIARequestFactory(status="submitted")
+        snail_mail = SnailMailTaskFactory(communication__foia=foia)
+        NewAgencyTaskFactory(agency=foia.agency)
+
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        (row,) = response.context["object_list"]
+        assert row.processing_task == snail_mail
+        content = response.content.decode()
+        assert "Snail Mail" in content
+        assert 'value="NewAgencyTask"' not in content
+        assert f'name="zendesk_pk" value="{snail_mail.pk}"' in content
+        assert 'name="zendesk_name" value="SnailMailTask"' in content
+
+    def test_foia_processing_list_user(self):
+        """Processing requests show their user, and users can be filtered out"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        kept = FOIARequestFactory(
+            status="submitted", composer__user__profile__full_name="Kept Person"
+        )
+        dropped = FOIARequestFactory(
+            status="submitted", composer__user__profile__full_name="Dropped Person"
+        )
+
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, url)
+        content = response.content.decode()
+        assert "Kept Person" in content
+        assert "Dropped Person" in content
+        response = get_allowed(self.client, f"{url}?exclude_user={dropped.user.pk}")
+        assert list(response.context["object_list"]) == [kept]
+
+    def test_foia_processing_list_queries(self):
+        """The processing list's query count does not grow with its rows"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        url = reverse("foia-list-processing")
+        PortalTaskFactory(
+            communication__foia__status="submitted", assigned=UserFactory()
+        )
+        # The first request seeds site settings, which would skew the count
+        get_allowed(self.client, url)
+        with CaptureQueriesContext(connection) as one_row:
+            get_allowed(self.client, url)
+        for _ in range(3):
+            PortalTaskFactory(
+                communication__foia__status="submitted", assigned=UserFactory()
+            )
+        with CaptureQueriesContext(connection) as four_rows:
+            get_allowed(self.client, url)
+        assert len(four_rows) == len(one_row)
+
+    def test_foia_processing_list_assignee(self):
+        """Processing requests show who their open task is assigned to"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        PortalTaskFactory(
+            communication__foia__status="submitted",
+            assigned=UserFactory(profile__full_name="Assigned Staffer"),
+        )
+        response = get_allowed(self.client, reverse("foia-list-processing"))
+        assert "Assigned Staffer" in response.content.decode()
+
+    def test_foia_processing_list_edit_note(self):
+        """Staff can edit an open task's note from the portal processing list"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = PortalTaskFactory(communication__foia__status="submitted")
+        url = reverse("foia-list-processing-portal")
+
+        response = self.client.post(
+            url,
+            {"note_pk": task.pk, "note_name": "PortalTask", "note": "Call on Monday"},
+        )
+        assert response.status_code == 302
+        task.refresh_from_db()
+        assert task.note == "Call on Monday"
+        response = get_allowed(self.client, url)
+        assert "Call on Monday" in response.content.decode()
+
+    def test_foia_processing_list_edit_note_other_task(self):
+        """Notes can only be edited on the task types the processing list shows"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = ResponseTaskFactory()
+        self.client.post(
+            reverse("foia-list-processing"),
+            {"note_pk": task.pk, "note_name": "ResponseTask", "note": "Changed"},
+        )
+        task.refresh_from_db()
+        assert task.note == ""
+
+    def test_foia_processing_list_zendesk_portal(self):
+        """The portal processing list creates ZenDesk tickets"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        task = PortalTaskFactory(communication__foia__status="submitted")
+        with mock.patch("muckrock.foia.views.list.create_generic_ticket") as create:
+            self.client.post(
+                reverse("foia-list-processing-portal"),
+                {
+                    "zendesk_pk": task.pk,
+                    "zendesk_name": "PortalTask",
+                    "zendesk_note": "Help",
+                },
+            )
+        create.delay.assert_called_once()
+
+    def test_foia_processing_list_filter_assignee(self):
+        """Processing requests can be filtered to, or away from, an assignee"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        staffer = UserFactory()
+        theirs = PortalTaskFactory(
+            communication__foia__status="submitted", assigned=staffer
+        ).communication.foia
+        others = SnailMailTaskFactory(
+            communication__foia__status="submitted", assigned=UserFactory()
+        ).communication.foia
+        unassigned = FOIARequestFactory(status="submitted")
+
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, f"{url}?assignee={staffer.pk}")
+        assert list(response.context["object_list"]) == [theirs]
+        response = get_allowed(self.client, f"{url}?exclude_assignee={staffer.pk}")
+        assert set(response.context["object_list"]) == {others, unassigned}
+
+    def test_foia_processing_list_filter_task_type(self):
+        """Processing requests can be filtered by the type of their open task"""
+
+        self.client.force_login(UserFactory(is_staff=True))
+        PortalTaskFactory(communication__foia__status="submitted")
+        new_agency = FOIARequestFactory(status="submitted")
+        NewAgencyTaskFactory(agency=new_agency.agency)
+
+        url = reverse("foia-list-processing")
+        response = get_allowed(self.client, f"{url}?task_type=new_agency")
+        assert list(response.context["object_list"]) == [new_agency]
 
 
 class TestRequestDetailView(TestCase):

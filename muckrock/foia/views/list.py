@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.mixins import UserPassesTestMixin
 from django.db import transaction
-from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models import Count, Prefetch, Q, Subquery
 from django.db.models.functions import Coalesce, Now
 from django.http import Http404
 from django.shortcuts import redirect
@@ -47,6 +47,7 @@ from muckrock.foia.models import (
     FOIARequest,
     FOIASavedSearch,
 )
+from muckrock.foia.processing import PROCESSING_TASKS
 from muckrock.foia.rules import can_embargo, can_embargo_permananently
 from muckrock.foia.tasks import export_csv, noindex_documentcloud
 from muckrock.news.models import Article
@@ -599,6 +600,7 @@ class BaseProcessingRequestList(RequestList):
     default_order = "asc"
     sort_map = {
         "title": "title",
+        "user": "composer__user__profile__full_name",
         "date_submitted": "composer__datetime_submitted",
         "date_processing": "date_processing",
         "task_age": "task_age",
@@ -613,6 +615,11 @@ class BaseProcessingRequestList(RequestList):
     def get_queryset(self):
         """Apply select and prefetch related"""
 
+        def open_tasks(task):
+            return task.objects.filter(resolved=False).select_related(
+                "assigned__profile"
+            )
+
         def make_prefetch(task):
             """
             Make a Prefetch object to get tasks from the communications for
@@ -626,7 +633,7 @@ class BaseProcessingRequestList(RequestList):
                 ).prefetch_related(
                     Prefetch(
                         f"{name}_set",
-                        queryset=task.objects.filter(resolved=False),
+                        queryset=open_tasks(task),
                         to_attr=f"open_{name}s",
                     ),
                 ),
@@ -644,27 +651,28 @@ class BaseProcessingRequestList(RequestList):
                 "agency__jurisdiction__slug",
                 "agency__jurisdiction__level",
                 "agency__jurisdiction__parent__abbrev",
+                "composer__user__username",
+                "composer__user__profile__full_name",
                 "composer__datetime_submitted",
                 "crowdfund_id",
                 "date_processing",
             )
-            .select_related()
             .prefetch_related(
                 make_prefetch(PortalTask),
                 make_prefetch(SnailMailTask),
                 Prefetch(
                     "paymentinfotask_set",
-                    queryset=PaymentInfoTask.objects.filter(resolved=False),
+                    queryset=open_tasks(PaymentInfoTask),
                     to_attr="open_paymentinfotasks",
                 ),
                 Prefetch(
                     "composer__multirequesttask_set",
-                    queryset=MultiRequestTask.objects.filter(resolved=False),
+                    queryset=open_tasks(MultiRequestTask),
                     to_attr="open_multirequesttasks",
                 ),
                 Prefetch(
                     "agency__newagencytask_set",
-                    queryset=NewAgencyTask.objects.filter(resolved=False),
+                    queryset=open_tasks(NewAgencyTask),
                     to_attr="open_newagencytasks",
                 ),
             )
@@ -672,39 +680,13 @@ class BaseProcessingRequestList(RequestList):
         )
         return objects
 
-    @staticmethod
-    def task_age():
-        """
-        Age of the oldest open task, checking task types in the same priority
-        order the template uses to pick which task to display.
-        Requests without an open task have an age of zero.
-        """
-
-        def oldest(task, **filters):
-            return Subquery(
-                task.objects.filter(resolved=False, **filters)
-                .order_by("date_created")
-                .values("date_created")[:1]
-            )
-
-        return Now() - Coalesce(
-            oldest(PortalTask, communication__foia=OuterRef("pk")),
-            oldest(SnailMailTask, communication__foia=OuterRef("pk")),
-            oldest(MultiRequestTask, composer=OuterRef("composer")),
-            oldest(PaymentInfoTask, foia=OuterRef("pk")),
-            oldest(NewAgencyTask, agency=OuterRef("agency")),
-            Now(),
-        )
-
-
-class ProcessingRequestList(BaseProcessingRequestList):
-    title = "Processing Requests"
-
-    def get_queryset(self):
-        return super().get_queryset().filter(status="submitted")
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        for foia in context["object_list"]:
+            foia.processing_task_type, foia.processing_task = self.displayed_task(foia)
+        return context
 
     def post(self, request, *args, **kwargs):
-        # handle ZenDesk ticket creation
         if "zendesk_pk" in request.POST:
             create_generic_ticket.delay(
                 request.POST["zendesk_pk"],
@@ -713,13 +695,78 @@ class ProcessingRequestList(BaseProcessingRequestList):
                 request.user.email,
             )
             messages.success(request, "Creating ZenDesk Ticket...")
-            return redirect(
-                "{}?{}".format(
-                    reverse(request.resolver_match.view_name), request.GET.urlencode()
-                )
-            )
+        elif "note_pk" in request.POST:
+            self._save_note(request)
         else:
             return super().post(request, *args, **kwargs)
+        return redirect(
+            "{}?{}".format(
+                reverse(request.resolver_match.view_name), request.GET.urlencode()
+            )
+        )
+
+    @staticmethod
+    def _save_note(request):
+        """Save the note on one of the open tasks this list shows"""
+        models = {
+            task_type.name: task_type.model for task_type in PROCESSING_TASKS.values()
+        }
+        model = models.get(request.POST.get("note_name"))
+        task = None
+        if model is not None:
+            task = model.objects.filter(pk=request.POST.get("note_pk")).first()
+        if task is None:
+            messages.error(request, "Could not find that task")
+            return
+        task.note = request.POST.get("note", "")
+        task.save()
+        messages.success(request, "Note saved")
+
+    @staticmethod
+    def displayed_task(foia):
+        """The open task a request's row shows, read from the prefetched tasks"""
+        candidates = {
+            "portal": [
+                task
+                for comm in foia.portaltask_communications
+                for task in comm.open_portaltasks
+            ],
+            "snail_mail": [
+                task
+                for comm in foia.snailmailtask_communications
+                for task in comm.open_snailmailtasks
+            ],
+            "multirequest": foia.composer.open_multirequesttasks,
+            "payment_info": foia.open_paymentinfotasks,
+            "new_agency": foia.agency.open_newagencytasks,
+        }
+        for key, task_type in PROCESSING_TASKS.items():
+            if candidates[key]:
+                return task_type, candidates[key][0]
+        return None, None
+
+    @staticmethod
+    def task_age():
+        """
+        Age of the open task each row shows.
+        Requests without an open task have an age of zero.
+        """
+        oldest = [
+            Subquery(
+                task_type.open_tasks()
+                .order_by("date_created")
+                .values("date_created")[:1]
+            )
+            for task_type in PROCESSING_TASKS.values()
+        ]
+        return Now() - Coalesce(*oldest, Now())
+
+
+class ProcessingRequestList(BaseProcessingRequestList):
+    title = "Processing Requests"
+
+    def get_queryset(self):
+        return super().get_queryset().filter(status="submitted")
 
 
 class PortalProcessingRequestList(BaseProcessingRequestList):
